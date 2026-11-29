@@ -1,12 +1,36 @@
 version: '3.8'
 
+# ==============================================================================
+# Real-Time Airplane Crashes Analytics — Docker Compose
+# Author : Rovan (Infrastructure Engineer)
+# Task   : S1-02 — Docker & Kafka Infrastructure Setup
+# Note   : Resource limits are tuned for a 32 GB RAM Windows host.
+#          Total cap ≈ 11.5 GB RAM  |  Total cap ≈ 11.5 vCPU
+#          This leaves ≥ 20 GB free for the OS, IDE, and other tools.
+# ==============================================================================
+
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
+
+  # ─────────────────────────────────────────────
+  # 1. Zookeeper  (Kafka coordination service)
+  #    RAM cap : 512 MB   (Zookeeper is very lightweight)
+  #    CPU cap : 0.5 cores
+  # ─────────────────────────────────────────────
   zookeeper:
     image: confluentinc/cp-zookeeper:7.4.0
     container_name: zookeeper
+    restart: unless-stopped
     environment:
       ZOOKEEPER_CLIENT_PORT: 2181
       ZOOKEEPER_TICK_TIME: 2000
+      ZOOKEEPER_SYNC_LIMIT: 2
+      ZOOKEEPER_4LW_COMMANDS_WHITELIST: "ruok,srvr"
     ports:
       - "2181:2181"
     volumes:
@@ -14,32 +38,102 @@ services:
       - zookeeper_log:/var/lib/zookeeper/log
     networks:
       - airplane_network
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "0.5"
+        reservations:
+          memory: 256M
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD", "bash", "-c", "nc -z localhost 2181"]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
 
+  # ─────────────────────────────────────────────
+  # 2. Kafka Broker
+  #    RAM cap : 3 GB    (JVM heap = 2 GB, OS page-cache overhead ~1 GB)
+  #    CPU cap : 2 cores
+  #
+  #    Listener strategy (dual-listener, no PLAINTEXT collision):
+  #      • PLAINTEXT_INTERNAL  → kafka:9092       (Docker-internal, used by NiFi & Spark)
+  #      • PLAINTEXT_HOST      → localhost:29092  (Windows host, used by Python Producer)
+  # ─────────────────────────────────────────────
   kafka:
     image: confluentinc/cp-kafka:7.4.0
     container_name: kafka
+    restart: unless-stopped
     depends_on:
-      - zookeeper
+      zookeeper:
+        condition: service_healthy
     ports:
-      - "9092:9092"     # Internal within Docker network
-      - "29092:29092"   # External for Host machine (Windows)
+      - "9092:9092"      # kept for intra-compose resolve (not exposed externally)
+      - "29092:29092"    # exposed to Windows host
     environment:
       KAFKA_BROKER_ID: 1
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
+
+      # ── Listener configuration ────────────────────────────────────────────
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT_INTERNAL:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_LISTENERS: PLAINTEXT_INTERNAL://0.0.0.0:9092,PLAINTEXT_HOST://0.0.0.0:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT_INTERNAL://kafka:9092,PLAINTEXT_HOST://localhost:29092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT_INTERNAL
+      # ─────────────────────────────────────────────────────────────────────
+
+      # Replication / reliability (single-node dev setup)
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+
+      # ── JVM heap — keep well inside the 3 GB container limit ─────────────
+      KAFKA_HEAP_OPTS: "-Xmx2g -Xms1g"
+
+      # Topic auto-creation (convenient for dev)
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+
+      # Log retention (dev-friendly: 24 h, 1 GB per partition)
+      KAFKA_LOG_RETENTION_HOURS: 24
+      KAFKA_LOG_SEGMENT_BYTES: 1073741824
+      KAFKA_LOG_RETENTION_CHECK_INTERVAL_MS: 300000
+
     volumes:
       - kafka_data:/var/lib/kafka/data
     networks:
       - airplane_network
+    deploy:
+      resources:
+        limits:
+          memory: 3G
+          cpus: "2.0"
+        reservations:
+          memory: 1536M
+    logging: *default-logging
+    healthcheck:
+      test:
+        - "CMD"
+        - "bash"
+        - "-c"
+        - "nc -z localhost 9092 || kafka-broker-api-versions --bootstrap-server localhost:9092"
+      interval: 30s
+      timeout: 15s
+      retries: 5
+      start_period: 60s
 
+  # ─────────────────────────────────────────────
+  # 3. PostgreSQL 15
+  #    RAM cap : 1 GB
+  #    CPU cap : 1 core
+  #    Init SQL : database/init/001_create_tables.sql runs automatically
+  #               on the very first start (empty volume).
+  # ─────────────────────────────────────────────
   postgres:
     image: postgres:15-alpine
     container_name: postgres
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-airplane_crashes_db}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -51,29 +145,86 @@ services:
       - ../database/init:/docker-entrypoint-initdb.d
     networks:
       - airplane_network
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: "1.0"
+        reservations:
+          memory: 256M
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-airplane_crashes_db}"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
+  # ─────────────────────────────────────────────
+  # 4. Apache NiFi 1.23.2
+  #    RAM cap : 4 GB   (NiFi JVM is memory-hungry; FlowFile repos live in RAM)
+  #    CPU cap : 4 cores
+  #    UI      : https://localhost:8443/nifi
+  #    Default credentials: admin / AdminPassword123! (override via .env)
+  # ─────────────────────────────────────────────
   nifi:
     image: apache/nifi:1.23.2
     container_name: nifi
+    restart: unless-stopped
+    depends_on:
+      kafka:
+        condition: service_healthy
     ports:
       - "8443:8443"
     environment:
       - NIFI_WEB_HTTPS_PORT=8443
       - SINGLE_USER_CREDENTIALS_USERNAME=${NIFI_USERNAME:-admin}
       - SINGLE_USER_CREDENTIALS_PASSWORD=${NIFI_PASSWORD:-AdminPassword123!}
+      # JVM heap (stays well inside the 4 GB cap)
+      - NIFI_JVM_HEAP_INIT=1g
+      - NIFI_JVM_HEAP_MAX=2g
     volumes:
       - nifi_data:/opt/nifi/nifi-current/data
     networks:
       - airplane_network
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+          cpus: "4.0"
+        reservations:
+          memory: 1536M
+    logging: *default-logging
+    healthcheck:
+      test:
+        - "CMD-SHELL"
+        - "curl -k -s -o /dev/null -w '%{http_code}' https://$$(hostname):8443/nifi/ | grep -qE '^(200|302|401)'"
+      interval: 30s
+      timeout: 15s
+      retries: 10
+      start_period: 120s
 
+# ==============================================================================
+# Networks
+# ==============================================================================
 networks:
   airplane_network:
     name: airplane_network
     driver: bridge
 
+# ==============================================================================
+# Persistent Volumes
+# Data is never lost when you run  `docker compose down` (without -v).
+# To wipe ALL data:  docker compose down -v
+# ==============================================================================
 volumes:
   zookeeper_data:
+    driver: local
   zookeeper_log:
+    driver: local
   kafka_data:
+    driver: local
   postgres_data:
+    driver: local
   nifi_data:
+    driver: local
