@@ -1,0 +1,1360 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>✈️ برج المراقبة القيادي | لوحة تحكم أوركسترا المشروع (Team Leader Master Dashboard)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-body: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-elevated: #f1f5f9;
+            --border: #e2e8f0;
+            --border-hover: #cbd5e1;
+            
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --text-light: #94a3b8;
+            
+            --primary: #2563eb;
+            --primary-light: #eff6ff;
+            --primary-dark: #1d4ed8;
+            
+            --success: #059669;
+            --success-light: #ecfdf5;
+            --warning: #d97706;
+            --warning-light: #fffbeb;
+            --danger: #dc2626;
+            --danger-light: #fef2f2;
+            --purple: #7c3aed;
+            --purple-light: #f5f3ff;
+            --teal: #0d9488;
+            --teal-light: #f0fdfa;
+
+            --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+            --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.07), 0 2px 4px -2px rgb(0 0 0 / 0.07);
+            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.08), 0 4px 6px -4px rgb(0 0 0 / 0.08);
+            --radius-sm: 6px;
+            --radius-md: 10px;
+            --radius-lg: 16px;
+            --radius-full: 9999px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Tajawal', 'Cairo', sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            line-height: 1.6;
+            padding-bottom: 80px;
+        }
+
+        /* Header & Navigation */
+        .header {
+            background: #ffffff;
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .header-container {
+            max-width: 1440px;
+            margin: 0 auto;
+            padding: 16px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .logo-box {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            width: 44px;
+            height: 44px;
+            background: linear-gradient(135deg, var(--primary), #3b82f6);
+            color: white;
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25);
+        }
+
+        .logo-text h1 {
+            font-size: 19px;
+            font-weight: 800;
+            color: var(--text-main);
+            line-height: 1.2;
+        }
+
+        .logo-text p {
+            font-size: 13px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .leader-badge {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: var(--bg-elevated);
+            padding: 8px 16px;
+            border-radius: var(--radius-full);
+            border: 1px solid var(--border);
+        }
+
+        .avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: var(--primary);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 14px;
+        }
+
+        .leader-info {
+            text-align: right;
+        }
+
+        .leader-name {
+            font-weight: 700;
+            font-size: 13px;
+            color: var(--text-main);
+        }
+
+        .leader-role {
+            font-size: 11px;
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        /* Container */
+        .main-container {
+            max-width: 1440px;
+            margin: 24px auto;
+            padding: 0 24px;
+        }
+
+        /* KPI Banner */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .kpi-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 18px 20px;
+            box-shadow: var(--shadow-sm);
+            transition: transform 0.2s, box-shadow 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .kpi-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 4px;
+            height: 100%;
+        }
+
+        .kpi-blue::before { background: var(--primary); }
+        .kpi-green::before { background: var(--success); }
+        .kpi-amber::before { background: var(--warning); }
+        .kpi-purple::before { background: var(--purple); }
+
+        .kpi-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+
+        .kpi-value {
+            font-size: 24px;
+            font-weight: 800;
+            color: var(--text-main);
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+        }
+
+        .kpi-sub {
+            font-size: 12px;
+            color: var(--text-light);
+            font-weight: 500;
+        }
+
+        /* Tabs Navigation */
+        .tabs-nav {
+            display: flex;
+            gap: 8px;
+            background: #ffffff;
+            padding: 6px;
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--border);
+            margin-bottom: 24px;
+            overflow-x: auto;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: none;
+            padding: 10px 20px;
+            border-radius: var(--radius-md);
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            white-space: nowrap;
+        }
+
+        .tab-btn:hover {
+            color: var(--text-main);
+            background: var(--bg-elevated);
+        }
+
+        .tab-btn.active {
+            background: var(--primary);
+            color: white;
+            box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+            animation: fadeIn 0.25s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Card Components */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 24px;
+            margin-bottom: 24px;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid var(--border);
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .card-title {
+            font-size: 18px;
+            font-weight: 800;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-title span.badge {
+            font-size: 12px;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: var(--radius-full);
+        }
+
+        /* Control Tower Rules */
+        .rules-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 18px;
+        }
+
+        .rule-item {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 18px;
+            position: relative;
+        }
+
+        .rule-item.critical {
+            border-right: 4px solid var(--danger);
+        }
+
+        .rule-item.orchestration {
+            border-right: 4px solid var(--primary);
+        }
+
+        .rule-item.sync {
+            border-right: 4px solid var(--warning);
+        }
+
+        .rule-head {
+            font-weight: 800;
+            font-size: 15px;
+            margin-bottom: 8px;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .rule-desc {
+            font-size: 13px;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+
+        /* Sequential vs Parallel Visualizer */
+        .concept-banner {
+            background: linear-gradient(135deg, #1e293b, #0f172a);
+            color: white;
+            border-radius: var(--radius-lg);
+            padding: 24px;
+            margin-bottom: 24px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+
+        @media (max-width: 840px) {
+            .concept-banner { grid-template-columns: 1fr; }
+        }
+
+        .concept-box {
+            background: rgba(255, 255, 255, 0.07);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: var(--radius-md);
+            padding: 18px;
+        }
+
+        .concept-title {
+            font-size: 16px;
+            font-weight: 800;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .seq-title { color: #f87171; }
+        .par-title { color: #4ade80; }
+
+        .concept-body {
+            font-size: 13px;
+            color: #cbd5e1;
+            line-height: 1.6;
+        }
+
+        /* Timeline Table */
+        .table-responsive {
+            overflow-x: auto;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border);
+        }
+
+        table.timeline-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: right;
+            font-size: 13px;
+            background: white;
+        }
+
+        table.timeline-table th {
+            background: var(--bg-elevated);
+            color: var(--text-main);
+            font-weight: 800;
+            padding: 14px 16px;
+            border-bottom: 2px solid var(--border);
+            white-space: nowrap;
+        }
+
+        table.timeline-table td {
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle;
+        }
+
+        table.timeline-table tr:hover {
+            background: #f8fafc;
+        }
+
+        /* Badges */
+        .pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: var(--radius-full);
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .pill-done { background: var(--success-light); color: var(--success); border: 1px solid #bbf7d0; }
+        .pill-in-progress { background: var(--primary-light); color: var(--primary); border: 1px solid #bfdbfe; }
+        .pill-pending { background: var(--bg-elevated); color: var(--text-muted); border: 1px solid var(--border); }
+        .pill-sequential { background: var(--danger-light); color: var(--danger); border: 1px solid #fecaca; }
+        .pill-parallel { background: var(--success-light); color: var(--success); border: 1px solid #bbf7d0; }
+        .pill-sync { background: var(--warning-light); color: var(--warning); border: 1px solid #fde68a; }
+
+        /* Members Badges */
+        .member-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .member-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        .dot-rony { background: #3b82f6; }       /* Data Engineer */
+        .dot-rovan { background: #f97316; }      /* Infra / Kafka */
+        .dot-ebrahim { background: #ef4444; }    /* NiFi ETL */
+        .dot-monzer { background: #8b5cf6; }     /* Database / Postgres */
+        .dot-febronia { background: #10b981; }   /* Spark Processing */
+        .dot-mostafa { background: #0f172a; }    /* Team Leader */
+
+        /* Workflow Step Cards */
+        .workflow-step {
+            display: flex;
+            gap: 18px;
+            position: relative;
+            padding-bottom: 24px;
+        }
+
+        .workflow-step:last-child {
+            padding-bottom: 0;
+        }
+
+        .workflow-step:not(:last-child)::before {
+            content: '';
+            position: absolute;
+            top: 36px;
+            right: 18px;
+            width: 2px;
+            height: calc(100% - 30px);
+            background: var(--border);
+        }
+
+        .step-num {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: white;
+            border: 2px solid var(--primary);
+            color: var(--primary);
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            z-index: 2;
+            font-size: 14px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+        }
+
+        .step-num.done {
+            background: var(--success);
+            border-color: var(--success);
+            color: white;
+        }
+
+        .step-num.current {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: white;
+            box-shadow: 0 0 0 4px var(--primary-light);
+        }
+
+        .step-content {
+            flex-grow: 1;
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 16px 20px;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .step-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .step-title {
+            font-weight: 800;
+            font-size: 15px;
+            color: var(--text-main);
+        }
+
+        .step-detail {
+            font-size: 13px;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+
+        .handoff-box {
+            margin-top: 10px;
+            padding: 10px 14px;
+            background: var(--bg-elevated);
+            border-radius: var(--radius-sm);
+            border-right: 3px solid var(--primary);
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .handoff-box strong {
+            color: var(--text-main);
+        }
+
+        /* Filter Controls */
+        .filter-bar {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .filter-select {
+            padding: 8px 14px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border);
+            font-family: inherit;
+            font-size: 13px;
+            background: white;
+            color: var(--text-main);
+            outline: none;
+            cursor: pointer;
+        }
+
+        .filter-select:focus {
+            border-color: var(--primary);
+        }
+
+        /* Checklist Box */
+        .checklist-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 10px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .checklist-item:last-child {
+            border-bottom: none;
+        }
+
+        .checklist-check {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+            background: var(--success);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: bold;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        .checklist-text {
+            font-size: 13px;
+            color: var(--text-main);
+            line-height: 1.5;
+        }
+
+        .checklist-sub {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        /* Architecture ASCII Preview */
+        .code-preview {
+            background: #0f172a;
+            color: #e2e8f0;
+            padding: 18px;
+            border-radius: var(--radius-md);
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 12px;
+            line-height: 1.5;
+            direction: ltr;
+            text-align: left;
+            overflow-x: auto;
+            margin-top: 14px;
+        }
+
+        /* Footer */
+        .footer {
+            margin-top: 40px;
+            text-align: center;
+            font-size: 13px;
+            color: var(--text-muted);
+            padding: 20px;
+            border-top: 1px solid var(--border);
+        }
+
+        @media print {
+            .tabs-nav, .header { display: none; }
+            .tab-content { display: block !important; }
+            body { background: white; }
+            .card { box-shadow: none; border: 1px solid #ccc; page-break-inside: avoid; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <header class="header">
+        <div class="header-container">
+            <div class="logo-box">
+                <div class="logo-icon">✈️</div>
+                <div class="logo-text">
+                    <h1>Real-Time Airplane Crashes Analytics</h1>
+                    <p>برج المراقبة القيادي وتنسيق تدفق العمل (Team Leader Control Tower)</p>
+                </div>
+            </div>
+            <div class="leader-badge">
+                <div class="avatar">M</div>
+                <div class="leader-info">
+                    <div class="leader-name">مصطفى القناوي (Mostafa)</div>
+                    <div class="leader-role">Team Leader & Software Architect 👑</div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <div class="main-container">
+
+        <!-- Top KPIs -->
+        <div class="kpi-grid">
+            <div class="kpi-card kpi-blue">
+                <div class="kpi-label">المرحلة الحالية (Current Phase)</div>
+                <div class="kpi-value">Sprint 1 <span class="kpi-sub">Day 2 (Ready)</span></div>
+            </div>
+            <div class="kpi-card kpi-green">
+                <div class="kpi-label">التاسكات المعتمدة والمدمجة</div>
+                <div class="kpi-value">2 / 12 <span class="kpi-sub">PR #1 & PR #2 ✅</span></div>
+            </div>
+            <div class="kpi-card kpi-amber">
+                <div class="kpi-label">الهدف اللحظي (Immediate Milestone)</div>
+                <div class="kpi-value">Kafka Streaming <span class="kpi-sub">Producer & Topics</span></div>
+            </div>
+            <div class="kpi-card kpi-purple">
+                <div class="kpi-label">حالة البنية التحتية والبيانات</div>
+                <div class="kpi-value">100% Ready <span class="kpi-sub">Docker + Access Data</span></div>
+            </div>
+        </div>
+
+        <!-- Tabs Navigation -->
+        <div class="tabs-nav">
+            <button class="tab-btn active" onclick="switchTab('tab-tower')">🗼 برج المراقبة وفلسفة الأوركسترا</button>
+            <button class="tab-btn" onclick="switchTab('tab-timeline')">📅 جدول التسليمات والاستلامات (Day-by-Day)</button>
+            <button class="tab-btn" onclick="switchTab('tab-seq-par')">🔄 مصفوفة التتابع والتوازي (Seq vs Parallel)</button>
+            <button class="tab-btn" onclick="switchTab('tab-flow')">🌊 خريطة تدفق البيانات والتسليم (End-to-End)</button>
+            <button class="tab-btn" onclick="switchTab('tab-review-protocol')">🚦 بروتوكول مصطفى للمراجعة والدمج</button>
+        </div>
+
+        <!-- ==================================================================== -->
+        <!-- TAB 1: برج المراقبة وفلسفة الأوركسترا -->
+        <!-- ==================================================================== -->
+        <div id="tab-tower" class="tab-content active">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <span>🎯 رؤية القائد: كيف تدير الفريق كأوركسترا متناغمة؟</span>
+                    </div>
+                    <span class="pill pill-done">الوضع الحالي: تحكم كامل</span>
+                </div>
+                <p style="font-size: 14px; color: var(--text-muted); margin-bottom: 20px;">
+                    أنت لست مجرد مبرمج في هذا المشروع، بل أنت <strong>المايسترو (Conductor)</strong> و <strong>مهندس المعمارية (Architect)</strong>. نجاح النظام لا يعتمد على عمل كل شخص في جزيرة منعزلة، بل على إدراك كل عضو للمدخلات التي يحتاجها، والمخرجات التي ينتظرها زميله في الخطوة التالية.
+                </p>
+
+                <div class="rules-grid">
+                    <div class="rule-item critical">
+                        <div class="rule-head">🔒 1. حوكمة الكود والدمج الحصري (Sole Gatekeeper)</div>
+                        <div class="rule-desc">
+                            أنت الوحيد الذي يملك صلاحية دمج أي كود في فرعي <code>main</code> و <code>develop</code>. أي PR لا يملأ القالب بنسبة 100% ولا يثبت خلو الكود من الـ Hardcoded Credentials أو مسارات الأجهزة المحلية يُعاد فوراً بطلب تعديل (Changes Requested).
+                        </div>
+                    </div>
+
+                    <div class="rule-item orchestration">
+                        <div class="rule-head">📜 2. قدسية عقد البيانات (Data Contract as Law)</div>
+                        <div class="rule-desc">
+                            عقد البيانات في <code>docs/data/data_contract.md</code> هو الدستور. لا يُسمح للـ Producer ببث أي حقل مخالف، ولا لـ NiFi بتغيير التسميات، ولا لـ Spark بقراءة Schema مختلفة، ولا لقاعدة البيانات بإنشاء حقول شاذة.
+                        </div>
+                    </div>
+
+                    <div class="rule-item sync">
+                        <div class="rule-head">🤝 3. نقاط التسليم والتسلم الواضحة (Explicit Handoffs)</div>
+                        <div class="rule-desc">
+                            عندما ينتهي عضو من مهمته، واجبه ليس فقط رفع الـ PR، بل تسليم الـ Artifact (عينة رسالة، عنوان topic، أو جدول DDL) للعضو التالي وإعلامه على Trello. لا يبدأ العضو اللاحق في بناء فراغ؛ يبدأ بناءً على أساس استلمه واختبره.
+                        </div>
+                    </div>
+
+                    <div class="rule-item critical">
+                        <div class="rule-head">🎓 4. الفهم الأكاديمي والاستعداد للمناقشة (Defense Ready)</div>
+                        <div class="rule-desc">
+                            في مناقشة التخرج أو المقرر الأكاديمي، أستاذ المادة يسأل كل طالب في تفاصيل كوده. لن تقبل أي كود منقول أو مولد دون أن يشرح العضو منطقه البرمجي في وصف الـ PR بأسلوبه وكلماته الخاصة.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Current Team Roster & Roles -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <span>👥 خريطة أعضاء الفريق والأدوار المعتمدة رسمياً (Team Roster)</span>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="timeline-table">
+                        <thead>
+                            <tr>
+                                <th>العضو</th>
+                                <th>الدور الهندسي الرسمي</th>
+                                <th>المسؤولية الجوهرية (Core Ownership)</th>
+                                <th>المكون في الـ Pipeline</th>
+                                <th>الحالة في Sprint 1</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>
+                                    <div class="member-badge">
+                                        <span class="member-dot dot-mostafa"></span>
+                                        <strong>مصطفى (Mostafa)</strong>
+                                    </div>
+                                </td>
+                                <td><span class="pill pill-done">Team Leader & Architect</span></td>
+                                <td>مراجعة واعتماد الـ PRs، ضبط الـ Data Contract، قيادة اختبارات الـ End-to-End</td>
+                                <td>Governance & Integration</td>
+                                <td><span class="pill pill-done">Active Conducting</span></td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <div class="member-badge">
+                                        <span class="member-dot dot-rony"></span>
+                                        <strong>روني (Rony)</strong>
+                                    </div>
+                                </td>
+                                <td><span class="pill pill-in-progress">Data Engineer</span></td>
+                                <td>فحص بيانات NTSB وبناء محاكي البث التاريخي (Python Event Producer Simulator)</td>
+                                <td>Source ➔ Kafka (Raw)</td>
+                                <td><span class="pill pill-done">Day 1 Done</span> / <span class="pill pill-in-progress">Day 2 Producer</span></td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <div class="member-badge">
+                                        <span class="member-dot dot-rovan"></span>
+                                        <strong>روان (Rovan)</strong>
+                                    </div>
+                                </td>
+                                <td><span class="pill pill-in-progress">Infrastructure Engineer</span></td>
+                                <td>إدارة بيئة Docker Compose، تحجيم الذاكرة (8.5GB)، وضبط الـ Dual Listeners والـ Topics</td>
+                                <td>Docker, Network & Kafka</td>
+                                <td><span class="pill pill-done">Day 1 Done</span> / <span class="pill pill-in-progress">Day 2 Topics Config</span></td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <div class="member-badge">
+                                        <span class="member-dot dot-ebrahim"></span>
+                                        <strong>إبراهيم (Ebrahim)</strong>
+                                    </div>
+                                </td>
+                                <td><span class="pill pill-pending">ETL Engineer</span></td>
+                                <td>بناء تدفق Apache NiFi، تنظيف وتدقيق السجلات، وتوجيهها لـ Cleaned و Dead-Letter Queue</td>
+                                <td>Kafka (Raw) ➔ NiFi ➔ Kafka (Cleaned)</td>
+                                <td><span class="pill pill-pending">Ready for Day 2/3</span></td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <div class="member-badge">
+                                        <span class="member-dot dot-monzer"></span>
+                                        <strong>منذر (Monzer)</strong>
+                                    </div>
+                                </td>
+                                <td><span class="pill pill-pending">Database Engineer</span> <small style="color:var(--primary); font-weight:700;">(الدور المتبادل)</small></td>
+                                <td>تصميم DDL جداول PostgreSQL، صياغة استعلامات الـ Idempotent Upsert، وفهارس البحث</td>
+                                <td>PostgreSQL Storage</td>
+                                <td><span class="pill pill-pending">Ready for DDL Implementation</span></td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <div class="member-badge">
+                                        <span class="member-dot dot-febronia"></span>
+                                        <strong>فبرونيا (Febronia)</strong>
+                                    </div>
+                                </td>
+                                <td><span class="pill pill-pending">Processing Engineer</span> <small style="color:var(--primary); font-weight:700;">(الدور المتبادل)</small></td>
+                                <td>تطوير محرك Spark Structured Streaming، استهلاك الرسائل المنظفة، والكتابة عبر foreachBatch</td>
+                                <td>Kafka (Cleaned) ➔ Spark ➔ Postgres</td>
+                                <td><span class="pill pill-pending">Ready for Spark Consumer</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================================================================== -->
+        <!-- TAB 2: جدول التسليمات والاستلامات الزمني التفصيلي -->
+        <!-- ==================================================================== -->
+        <div id="tab-timeline" class="tab-content">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <span>📅 جدول الاستلام والتسليم اليومي لـ مصطفى (Master Handover Schedule)</span>
+                    </div>
+                    <div class="filter-bar">
+                        <select class="filter-select" id="dayFilter" onchange="filterSchedule()">
+                            <option value="all">جميع الأيام (All Days)</option>
+                            <option value="day1">اليوم الأول (Day 1 - تم الإنجاز)</option>
+                            <option value="day2">اليوم الثاني (Day 2 - جاري العمل)</option>
+                            <option value="day3">اليوم الثالث (Day 3)</option>
+                            <option value="day4">اليوم الرابع (Day 4)</option>
+                            <option value="day5">اليوم الخامس (Day 5 - التكامل الأكبر)</option>
+                            <option value="day6">اليوم السادس (Day 6 - المراجعة النهائية)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="timeline-table" id="scheduleTable">
+                        <thead>
+                            <tr>
+                                <th>اليوم</th>
+                                <th>المسؤول</th>
+                                <th>التاسك والفرع</th>
+                                <th>ماذا يستلم مصطفى؟ (Deliverable to Review)</th>
+                                <th>يعتمد على من؟ (Input From)</th>
+                                <th>يُسلّم لمن بعده؟ (Handoff To)</th>
+                                <th>الحالة</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Day 1 -->
+                            <tr data-day="day1">
+                                <td><strong>Day 1</strong></td>
+                                <td><span class="member-badge"><span class="member-dot dot-rony"></span>روني</span></td>
+                                <td><code>S1-01</code><br><small>data_Inspection</small></td>
+                                <td>
+                                    <strong>قاموس البيانات وعينة حقيقية:</strong><br>
+                                    <code>dataset_inspection.md</code><br>
+                                    <code>data_dictionary.md</code><br>
+                                    <code>sample_records.json</code> (20 سجل)
+                                </td>
+                                <td>مصدر NTSB الرسمي</td>
+                                <td><strong>منذر</strong> (للـ Schema)<br><strong>مصطفى</strong> (للـ Contract)</td>
+                                <td><span class="pill pill-done">تم الدمج (PR #1) ✅</span></td>
+                            </tr>
+                            <tr data-day="day1">
+                                <td><strong>Day 1</strong></td>
+                                <td><span class="member-badge"><span class="member-dot dot-rovan"></span>روان</span></td>
+                                <td><code>S1-02</code><br><small>feature/kafka-infrastructure</small></td>
+                                <td>
+                                    <strong>بيئة Docker و Kafka كاملة:</strong><br>
+                                    <code>docker-compose.yml</code> (حدود 8.5GB)<br>
+                                    <code>.env.example</code> و الـ Dual Listeners<br>
+                                    توثيق أوامر التشغيل والـ Healthchecks
+                                </td>
+                                <td>Docker Desktop & WSL2</td>
+                                <td><strong>الجميع</strong> (لتشغيل الخدمات محلياً)</td>
+                                <td><span class="pill pill-done">تم الدمج (PR #2) ✅</span></td>
+                            </tr>
+
+                            <!-- Day 2 -->
+                            <tr data-day="day2" style="background: #f0fdf4;">
+                                <td><strong style="color:var(--primary);">Day 2</strong><br><small>الآن</small></td>
+                                <td><span class="member-badge"><span class="member-dot dot-rony"></span>روني</span></td>
+                                <td><code>S1-07</code><br><small>feature/data-producer</small></td>
+                                <td>
+                                    <strong>كود محاكي البث (Python Producer):</strong><br>
+                                    - <code>producer/src/producer.py</code><br>
+                                    - <code>producer/src/simulator.py</code><br>
+                                    - إرسال رسائل بفواصل زمنية قابلة للضبط إلى <code>localhost:29092</code><br>
+                                    - تطابق 100% مع الـ Data Contract
+                                </td>
+                                <td>عقد البيانات + عينة NTSB + حاوية Kafka لروان</td>
+                                <td><strong>إبراهيم</strong> (ليجد بيانات حقيقية في <code>crashes.raw</code>)</td>
+                                <td><span class="pill pill-in-progress">جاري العمل ⏳</span></td>
+                            </tr>
+                            <tr data-day="day2" style="background: #f0fdf4;">
+                                <td><strong style="color:var(--primary);">Day 2</strong><br><small>الآن</small></td>
+                                <td><span class="member-badge"><span class="member-dot dot-rovan"></span>روان</span></td>
+                                <td><code>S1-08</code><br><small>feature/kafka-topics-config</small></td>
+                                <td>
+                                    <strong>تجهيز مواضيع كافكا الثلاثة:</strong><br>
+                                    - إنشاء <code>crashes.raw</code> (3 partitions)<br>
+                                    - إنشاء <code>crashes.cleaned</code> (3 partitions)<br>
+                                    - إنشاء <code>crashes.dlq</code> (1 partition)<br>
+                                    - سكريبت أو أوامر التحقق من الـ Retention والـ Consumer Groups
+                                </td>
+                                <td>حاوية Kafka الشغالة</td>
+                                <td><strong>روني</strong> (للبث)<br><strong>إبراهيم</strong> (للقراءة)</td>
+                                <td><span class="pill pill-in-progress">جاري العمل ⏳</span></td>
+                            </tr>
+                            <tr data-day="day2">
+                                <td><strong>Day 2</strong></td>
+                                <td><span class="member-badge"><span class="member-dot dot-monzer"></span>منذر</span></td>
+                                <td><code>S1-05</code><br><small>feature/postgres-schema</small></td>
+                                <td>
+                                    <strong>تصميم الـ DDL وقاعدة البيانات:</strong><br>
+                                    - <code>database/init/001_create_tables.sql</code><br>
+                                    - جدول <code>accidents</code> كامل القيود والـ PK<br>
+                                    - صياغة استعلام الـ Upsert لمنع التكرار (Idempotency)<br>
+                                    - <code>docs/database/database_schema.md</code>
+                                </td>
+                                <td><code>data_dictionary.md</code> + <code>sample_records.json</code> من روني</td>
+                                <td><strong>فبرونيا</strong> (لتعرف شكل الأعمدة التي سيكتب فيها Spark)</td>
+                                <td><span class="pill pill-pending">توازي (Parallel)</span></td>
+                            </tr>
+
+                            <!-- Day 3 -->
+                            <tr data-day="day3">
+                                <td><strong>Day 3</strong></td>
+                                <td><span class="member-badge"><span class="member-dot dot-ebrahim"></span>إبراهيم</span></td>
+                                <td><code>S1-09</code><br><small>feature/nifi-etl-flow</small></td>
+                                <td>
+                                    <strong>تدفق Apache NiFi ETL:</strong><br>
+                                    - Process Group: <code>Aircraft Accidents ETL</code><br>
+                                    - قراءة من <code>crashes.raw</code> وتدقيق الـ JSON<br>
+                                    - توجيه السليم إلى <code>crashes.cleaned</code> والتالف إلى <code>crashes.dlq</code><br>
+                                    - ملف التصدير للـ Flow ولقطات الشاشة في <code>docs/nifi/</code>
+                                </td>
+                                <td>رسائل روني في <code>crashes.raw</code> + الـ Contract</td>
+                                <td><strong>فبرونيا</strong> (لقراءة البيانات المنظفة من <code>crashes.cleaned</code>)</td>
+                                <td><span class="pill pill-pending">بانتظار Producer</span></td>
+                            </tr>
+
+                            <!-- Day 4 -->
+                            <tr data-day="day4">
+                                <td><strong>Day 4</strong></td>
+                                <td><span class="member-badge"><span class="member-dot dot-febronia"></span>فبرونيا</span></td>
+                                <td><code>S1-10</code><br><small>feature/spark-streaming</small></td>
+                                <td>
+                                    <strong>تطبيق Spark Structured Streaming:</strong><br>
+                                    - <code>spark/src/spark_consumer.py</code><br>
+                                    - قراءة تيار <code>crashes.cleaned</code> عبر Kafka Source<br>
+                                    - تحويل الـ JSON وتطبيق الـ Schema<br>
+                                    - كتابة Micro-batches عبر <code>foreachBatch</code> إلى PostgreSQL<br>
+                                    - إعداد مجلد الـ Checkpoint للاستعادة عند الأعطال
+                                </td>
+                                <td><code>crashes.cleaned</code> من إبراهيم + جدول منذر في PostgreSQL</td>
+                                <td><strong>مصطفى</strong> (لاختبار دورة حياة المعالجة)</td>
+                                <td><span class="pill pill-pending">بانتظار NiFi + DB</span></td>
+                            </tr>
+
+                            <!-- Day 5 -->
+                            <tr data-day="day5">
+                                <td><strong>Day 5</strong></td>
+                                <td><span class="member-badge"><span class="member-dot dot-mostafa"></span>مصطفى (أنت)</span></td>
+                                <td><code>S1-12</code><br><small>feature/e2e-integration</small></td>
+                                <td>
+                                    <strong>الاختبار المتكامل الشامل (End-to-End PoC):</strong><br>
+                                    - تشغيل السلسلة الخماسية بالكامل بأمر واحد:<br>
+                                    <code>Producer ➔ Kafka ➔ NiFi ➔ Spark ➔ PostgreSQL</code><br>
+                                    - تقرير اختبار التكامل <code>docs/architecture/end_to_end_test.md</code><br>
+                                    - إثبات مطابقة عدد الرسائل المرسلة مع الصفوف المخزنة في DB
+                                </td>
+                                <td>كل الـ Components الخمسة المكتملة</td>
+                                <td><strong>أستاذ المقرر ولجنة التقييم</strong></td>
+                                <td><span class="pill pill-sync">نقطة التزامن الكبرى</span></td>
+                            </tr>
+
+                            <!-- Day 6 -->
+                            <tr data-day="day6">
+                                <td><strong>Day 6</strong></td>
+                                <td><span class="member-badge"><span class="member-dot dot-mostafa"></span>مصطفى (أنت)</span></td>
+                                <td><code>Release PR</code><br><small>develop ➔ main</small></td>
+                                <td>
+                                    <strong>إصدار Sprint 1 النهائي والتوثيق المكتمل:</strong><br>
+                                    - التأكد من خلو المشروع من أي أخطاء أو ملفات مفقودة<br>
+                                    - دمج <code>develop</code> في <code>main</code> وتثبيت Tag: <code>v1.0.0-poc</code><br>
+                                    - تجهيز سيناريو العرض الحي (Live Demo Presentation)
+                                </td>
+                                <td>موافقتك النهائية كـ Team Leader</td>
+                                <td><strong>Sprint 2 Kickoff</strong></td>
+                                <td><span class="pill pill-pending">الختام</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================================================================== -->
+        <!-- TAB 3: مصفوفة التتابع والتوازي -->
+        <!-- ==================================================================== -->
+        <div id="tab-seq-par" class="tab-content">
+            <div class="concept-banner">
+                <div class="concept-box">
+                    <div class="concept-title seq-title">
+                        <span>🔴 متى يكون العمل تتابعياً إجبارياً؟ (Sequential Flow)</span>
+                    </div>
+                    <div class="concept-body">
+                        العمل التتابعي يحدث عندما يكون كود العضو (B) يعتمد اعتماداً كلياً على مخرج حقيقي ينتجه العضو (A). في هذه الحالة <strong>لا يمكن لـ (B) فتح PR نهائي قبل استلام واعتماد مخرج (A)</strong>. أي تسرع هنا يؤدي لـ Broken Code أو افتراضات خاطئة تعطل الـ Pipeline.
+                    </div>
+                </div>
+                <div class="concept-box">
+                    <div class="concept-title par-title">
+                        <span>🟢 متى يعمل الفريق في توازٍ تام؟ (Parallel Execution)</span>
+                    </div>
+                    <div class="concept-body">
+                        التوازي يحدث في المهام التي تعتمد على <strong>عقود موحدة تم الاتفاق عليها مسبقاً (Contracts & Mocks)</strong>. طالما الـ Data Contract والـ Interfaces محددة، يستطيع منذر كتابة الـ SQL بينما روني يكتب الـ Producer وروان تضبط الـ Topics في نفس الساعة دون أي تعارض!
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <span>🔍 خريطة مسارات التوازي والتتابع عبر أيام الـ Sprint</span>
+                    </div>
+                </div>
+
+                <div class="workflow-step">
+                    <div class="step-num done">1</div>
+                    <div class="step-content">
+                        <div class="step-header">
+                            <span class="step-title">المسار التأسيسي (Day 1) — توازي تم إنجازه بنجاح</span>
+                            <span class="pill pill-done">تمت بنجاح ✅</span>
+                        </div>
+                        <div class="step-detail">
+                            اشتغل <strong>روني (NTSB Inspection)</strong> بالتوازي مع <strong>روان (Docker Setup)</strong>. لم يعطل أحدهما الآخر لأن روان بنت الحاويات بينما روني فحص ملف الـ Access محلياً.
+                        </div>
+                        <div class="handoff-box">
+                            <strong>مخرجات تم تسليمها لمصطفى:</strong> عينة JSON معتمدة + سكيما Access + بيئة Docker تعمل بأمر واحد.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="workflow-step">
+                    <div class="step-num current">2</div>
+                    <div class="step-content">
+                        <div class="step-header">
+                            <span class="step-title">مسار البث والتخزين (Day 2) — توازي ثلاثي مسموح به الآن</span>
+                            <span class="pill pill-parallel">توازي تام (3 مسارات متزامنة)</span>
+                        </div>
+                        <div class="step-detail">
+                            الآن بعدما تم دمج الـ PRs الخاصة بـ Day 1، يمكن انطلاق 3 مسارات دون أي انتظار:
+                            <ul style="margin: 8px 24px; font-size: 13px;">
+                                <li><strong>مسار روني (Producer):</strong> يبدأ فوراً في كتابة <code>producer.py</code> للبث إلى <code>localhost:29092</code>.</li>
+                                <li><strong>مسار منذر (Database):</strong> يبدأ فوراً في كتابة جدول <code>accidents</code> واستعلام الـ Upsert في <code>001_create_tables.sql</code> اعتماداً على عينة <code>sample_records.json</code> التي وفرها روني في PR #1.</li>
+                                <li><strong>مسار روان (Topics):</strong> تتأكد من جاهزية وحصانة الـ Topics الثلاثة وتوثق الـ Retention.</li>
+                            </ul>
+                        </div>
+                        <div class="handoff-box">
+                            <strong>نقطة الحذر لمصطفى:</strong> منذر لا يحتاج انتظار انتهاء روني من الـ Producer؛ عينة البيانات والـ Contract أصبحا في <code>develop</code> بالفعل!
+                        </div>
+                    </div>
+                </div>
+
+                <div class="workflow-step">
+                    <div class="step-num">3</div>
+                    <div class="step-content">
+                        <div class="step-header">
+                            <span class="step-title">عنق الزجاجة التتابعي (Day 3: NiFi ETL) — تتابعي إجباري</span>
+                            <span class="pill pill-sequential">تتابعي إجباري (Sequential Blocker)</span>
+                        </div>
+                        <div class="step-detail">
+                            <strong>إبراهيم (NiFi)</strong> لا يمكنه تسليم واختبار تدفقه بدون وجود رسائل فعلية يضخها الـ Producer في <code>crashes.raw</code>.
+                            <br>
+                            👉 <strong>قاعدتك كقائد:</strong> روني يسلّم الـ Producer أولاً ➔ يتأكد مصطفى من وصول رسائل حقيقية لـ <code>crashes.raw</code> ➔ ثم يبدأ إبراهيم في تشغيل واختبار معالجات NiFi وإخراج البيانات إلى <code>crashes.cleaned</code>.
+                        </div>
+                        <div class="handoff-box">
+                            <strong>من ينتظر من؟</strong> إبراهيم ينتظر مخرجات روني على Kafka Topic.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="workflow-step">
+                    <div class="step-num">4</div>
+                    <div class="step-content">
+                        <div class="step-header">
+                            <span class="step-title">عنق الزجاجة الثاني (Day 4: Spark Streaming) — تتابعي إجباري</span>
+                            <span class="pill pill-sequential">تتابعي إجباري (Sequential Blocker)</span>
+                        </div>
+                        <div class="step-detail">
+                            <strong>فبرونيا (Spark)</strong> تحتاج شيئين في نفس اللحظة:
+                            <ol style="margin: 8px 24px; font-size: 13px;">
+                                <li>رسائل نظيفة في <code>crashes.cleaned</code> (ينتجها <strong>إبراهيم</strong> من NiFi).</li>
+                                <li>جدول <code>accidents</code> جاهز في PostgreSQL (ينتجه <strong>منذر</strong>).</li>
+                            </ol>
+                            بدون الاثنين معاً، لا تستطيع فبرونيا إثبات نجاح الـ <code>foreachBatch</code>.
+                        </div>
+                        <div class="handoff-box">
+                            <strong>من ينتظر من؟</strong> فبرونيا تنتظر (إبراهيم في Kafka Cleaned) و (منذر في PostgreSQL DDL).
+                        </div>
+                    </div>
+                </div>
+
+                <div class="workflow-step">
+                    <div class="step-num">5</div>
+                    <div class="step-content">
+                        <div class="step-header">
+                            <span class="step-title">نقطة الالتقاء الكبرى (Day 5 & 6) — تزامن كامل</span>
+                            <span class="pill pill-sync">تزامن كامل (Synchronization Point)</span>
+                        </div>
+                        <div class="step-detail">
+                            كل المسارات تتوقف عن التطوير المنفرد، ويجلس الفريق بالكامل تحت قيادتك لتشغيل الـ Pipeline في سيناريو حي متكامل (Live Integration Run).
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================================================================== -->
+        <!-- TAB 4: خريطة تدفق البيانات والتسليم -->
+        <!-- ==================================================================== -->
+        <div id="tab-flow" class="tab-content">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <span>🌊 معمارية تدفق البيانات ونقاط التسليم بين الأعضاء (End-to-End Pipeline)</span>
+                    </div>
+                </div>
+                <p style="font-size: 14px; color: var(--text-muted); margin-bottom: 16px;">
+                    هذا هو مسار السجل الواحد منذ استخراجه من قاعدة بيانات NTSB وحتى استقراره كصف مفهرس في PostgreSQL:
+                </p>
+
+                <div class="code-preview">
+[NTSB Access Database (.mdb)]
+           │
+           │ (1) Extraction & Formatting
+           ▼
+[Python Event Producer]  (المسؤول: روني - Rony)
+           │
+           │ (2) JSON Stream via PLAINTEXT_HOST (localhost:29092)
+           ▼
+[Kafka Topic: crashes.raw]  (المسؤول: روان - Rovan)
+           │
+           │ (3) ConsumeKafka via PLAINTEXT_INTERNAL (kafka:9092)
+           ▼
+[Apache NiFi ETL & Validator]  (المسؤول: إبراهيم - Ebrahim)
+           │
+     ┌─────┴────────────────────────────────┐
+     │ (Valid Records)                      │ (Malformed / Missing Keys)
+     ▼                                      ▼
+[Kafka Topic: crashes.cleaned]       [Kafka Topic: crashes.dlq] (Dead Letter Queue)
+     │                                      │ (Audit & Error Tracking)
+     │ (4) Structured Streaming Read        ▼
+     ▼
+[Apache Spark Processing]  (المسؤول: فبرونيا - Febronia)
+     │
+     │ (5) foreachBatch Idempotent Upsert (JDBC)
+     ▼
+[PostgreSQL Database: accidents]  (المسؤول: منذر - Monzer)
+                </div>
+
+                <div style="margin-top: 24px;">
+                    <h4 style="font-size: 15px; font-weight: 800; margin-bottom: 12px; color: var(--text-main);">
+                        📋 عقود ومواصفات الانتقال بين كل محطتين:
+                    </h4>
+                    
+                    <div class="rules-grid">
+                        <div class="rule-item orchestration">
+                            <div class="rule-head">روني ➔ كافكا (المحطة 1):</div>
+                            <div class="rule-desc">
+                                رسالة JSON فردية مشفرة بـ UTF-8، ترسل إلى البورت <code>29092</code> مع تحديد الـ Key كـ <code>event_id</code> لتوزيع الرسائل على الـ Partitions بانتظام.
+                            </div>
+                        </div>
+
+                        <div class="rule-item orchestration">
+                            <div class="rule-head">كافكا ➔ إبراهيم في NiFi (المحطة 2):</div>
+                            <div class="rule-desc">
+                                استهلاك عبر <code>ConsumeKafka_2_6</code>، التحقق من الحقول الإلزامية (<code>event_id</code>, <code>event_date</code>, <code>country</code>)، وتحويل التاريخ إلى <code>YYYY-MM-DD</code> والوقت إلى <code>HH:MM:SS</code>.
+                            </div>
+                        </div>
+
+                        <div class="rule-item orchestration">
+                            <div class="rule-head">NiFi ➔ فبرونيا في Spark (المحطة 3):</div>
+                            <div class="rule-desc">
+                                قراءة تيار <code>crashes.cleaned</code>، تطبيق StructType Schema صريح في PySpark، وتحويل الإحداثيات إلى أرقام عشرية <code>DoubleType</code>.
+                            </div>
+                        </div>
+
+                        <div class="rule-item orchestration">
+                            <div class="rule-head">فبرونيا ➔ منذر في PostgreSQL (المحطة 4):</div>
+                            <div class="rule-desc">
+                                استخدام استعلام Upsert: <code>INSERT INTO accidents ... ON CONFLICT (event_id) DO UPDATE SET ...</code> لمنع تكرار أي سجل عند إعادة تشغيل الـ Streaming أو حدوث Retries.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================================================================== -->
+        <!-- TAB 5: بروتوكول مصطفى للمراجعة والدمج -->
+        <!-- ==================================================================== -->
+        <div id="tab-review-protocol" class="tab-content">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <span>🚦 قائمة التحقق الذهبية لقائد الفريق (Leader Review & Gatekeeping Protocol)</span>
+                    </div>
+                    <span class="pill pill-sequential">معايير إلزامية قبل الضغط على زر الدمج</span>
+                </div>
+
+                <p style="font-size: 14px; color: var(--text-muted); margin-bottom: 20px;">
+                    قبل الموافقة على أي Pull Request على فرع <code>develop</code>، مرر الـ PR على هذه المعايير الخمسة. إذا سقط معيار واحد، يتم رفض الـ PR فوراً مع تعليق توجيهي (Changes Requested):
+                </p>
+
+                <div class="checklist-item">
+                    <div class="checklist-check">1</div>
+                    <div>
+                        <div class="checklist-text"><strong>ملء قالب الـ PR بالكامل وبأسلوب العضو (No Empty Templates):</strong></div>
+                        <div class="checklist-sub">يجب أن يشرح العضو المنطق البرمجي بكلماته، ويحدد الـ Input والـ Output مع عينات حقيقية، ويعلم على بنود الـ DoD.</div>
+                    </div>
+                </div>
+
+                <div class="checklist-item">
+                    <div class="checklist-check">2</div>
+                    <div>
+                        <div class="checklist-text"><strong>إرفاق أدلة الاختبارات الصريحة (Terminal Logs & Screenshots):</strong></div>
+                        <div class="checklist-sub">ممنوع قبول جملة "الكود شغال عندي". يجب إرفاق لقطة شاشة أو Log نصي صريح من الـ Terminal يثبت نجاح التشغيل وإرسال/استقبال البيانات.</div>
+                    </div>
+                </div>
+
+                <div class="checklist-item">
+                    <div class="checklist-check">3</div>
+                    <div>
+                        <div class="checklist-text"><strong>التطابق التام مع عقد البيانات الموحد (Data Contract Compliance):</strong></div>
+                        <div class="checklist-sub">فحص أسماء الحقول (snake_case)، وأنواع البيانات، والـ Nullability. ممنوع اختراع أي حقل خارج <code>docs/data/data_contract.md</code>.</div>
+                    </div>
+                </div>
+
+                <div class="checklist-item">
+                    <div class="checklist-check">4</div>
+                    <div>
+                        <div class="checklist-text"><strong>خلو الكود من المسارات المطلقة والأسرار (Zero Hardcoded Paths & Secrets):</strong></div>
+                        <div class="checklist-sub">التأكد من عدم وجود مسارات مثل <code>D:\Personal_Folder\...</code> والاعتماد التام على المتغيرات البيئية <code>.env</code> والمسارات النسبية.</div>
+                    </div>
+                </div>
+
+                <div class="checklist-item">
+                    <div class="checklist-check">5</div>
+                    <div>
+                        <div class="checklist-text"><strong>انعدام التعارضات مع فرع develop (Clean Merge):</strong></div>
+                        <div class="checklist-sub">إلزام العضو بعمل <code>git pull origin develop</code> في فرعه قبل فتح الـ PR لضمان عدم حدوث Merge Conflicts.</div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 24px; padding: 18px; background: var(--bg-elevated); border-radius: var(--radius-md); border: 1px solid var(--border);">
+                    <h4 style="font-size: 14px; font-weight: 800; color: var(--text-main); margin-bottom: 8px;">
+                        💡 نصيحة المايسترو للتحكم في وتيرة العمل (Pacing & Momentum):
+                    </h4>
+                    <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
+                        عند بداية كل يوم في الـ Sprint، اكتب ملخصاً سريعاً على جروب التيم أو Trello: <em>"يا شباب، النهاردة إحنا شغالين بالتوازي؛ روني بيقفل الـ Producer ومنذر بيكتب الـ DDL وروان بتراقب الـ Topics. إبراهيم وفبرونيا يجهزوا بيئتهم محلياً بناءً على مخرجات Day 1 المدمجة في develop".</em> هذا التوجيه اليومي يجعل الجميع يرى الصورة الكبيرة ولا يشعر أحد بالضياع!
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <p>✈️ <strong>Real-Time Airplane Crashes Analytics — Sprint 1 Orchestration Platform</strong></p>
+            <p style="margin-top: 4px; font-size: 12px; color: var(--text-light);">
+                صُممت هذه اللوحة خصيصاً لـ <strong>مصطفى القناوي (Team Leader)</strong> لإدارة حوكمة وهندسة وتدفق مهام الفريق بأعلى المعايير العالمية.
+            </p>
+        </div>
+
+    </div>
+
+    <!-- Script for interactive tabs and filtering -->
+    <script>
+        function switchTab(tabId) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            // Remove active from buttons
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+
+            // Activate target
+            document.getElementById(tabId).classList.add('active');
+            event.currentTarget.classList.add('active');
+        }
+
+        function filterSchedule() {
+            const selectedDay = document.getElementById('dayFilter').value;
+            const rows = document.querySelectorAll('#scheduleTable tbody tr');
+
+            rows.forEach(row => {
+                const day = row.getAttribute('data-day');
+                if (selectedDay === 'all' || day === selectedDay) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        }
+    </script>
+</body>
+</html>
