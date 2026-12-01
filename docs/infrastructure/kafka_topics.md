@@ -17,22 +17,23 @@ flowchart LR
     Raw -->|يستهلك ويعالج| NiFi["🌊 Apache NiFi<br/>(Ibrahim - S1-10)<br/><i>kafka:9092</i>"]
     
     NiFi -->|ينشر بيانات مفلترة| Cleaned["Topic: crashes.cleaned<br/>(3 Partitions, 7 Days)"]
+    NiFi -.->|عزل السجلات المخالفة للعقد| DLQ["Topic: crashes.dlq<br/>(1 Partition, 14 Days)"]
     
     Cleaned -->|Streaming Read| Spark["⚡ PySpark Streaming<br/>(Fevronia - S1-12)<br/><i>localhost:29092</i>"]
     
     Spark -->|تخزين نهائي| Postgres[("🐘 PostgreSQL DB<br/>accidents table")]
-    Spark -.->|عزل السجلات التالفة| DLQ["Topic: crashes.dlq<br/>(1 Partition, 14 Days)"]
+    Spark -.->|عزل السجلات التالفة| DLQ
 ```
 
 ---
 
 ## 📋 2. جدول مواصفات المواضيع (Topics Specifications Matrix)
 
-| اسم الموضوع (Topic) | الدور والمسؤولية | عدد الأقسام (Partitions) | معامل النسخ (Replication) | فترة الاحتفاظ (Retention Time) | سعة الاحتفاظ (Retention Bytes) | سياسة التنظيف (Cleanup Policy) | المنتج (Producer) | المستهلك (Consumer) |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`crashes.raw`** | استقبال البيانات الخام لحظياً من مولد البيانات | **3** | **1** | **7 أيام**<br/>(`604800000 ms`) | **1 GB** / قسم<br/>(`1073741824 B`) | `delete` | Python Producer (Ronnie) | Apache NiFi (Ibrahim) |
-| **`crashes.cleaned`** | البيانات المنقاة والمطابقة للعقد الموحد بعد NiFi | **3** | **1** | **7 أيام**<br/>(`604800000 ms`) | **1 GB** / قسم<br/>(`1073741824 B`) | `delete` | Apache NiFi (Ibrahim) | PySpark (Fevronia) |
-| **`crashes.dlq`** | طابور الرسائل المعطوبة (Dead Letter Queue) | **1** | **1** | **14 يوم**<br/>(`1209600000 ms`) | **512 MB**<br/>(`536870912 B`) | `delete` | PySpark / NiFi | Data Quality / DevOps |
+| اسم الموضوع (Topic) | الدور والمسؤولية | عدد الأقسام (Partitions) | معامل النسخ (Replication) | فترة الاحتفاظ (Retention Time) | سعة الاحتفاظ (Retention Bytes) | حجم الـ Segment (`segment.bytes`) | سياسة التنظيف (Cleanup Policy) | المنتج (Producer) | المستهلك (Consumer) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`crashes.raw`** | استقبال البيانات الخام لحظياً من مولد البيانات | **3** | **1** | **7 أيام**<br/>(`604800000 ms`) | **1 GB** / قسم<br/>(`1073741824 B`) | **1 GB**<br/>(`1073741824 B`) | `delete` | Python Producer (Ronnie) | Apache NiFi (Ibrahim) |
+| **`crashes.cleaned`** | البيانات المنقاة والمطابقة للعقد الموحد بعد NiFi | **3** | **1** | **7 أيام**<br/>(`604800000 ms`) | **1 GB** / قسم<br/>(`1073741824 B`) | **1 GB**<br/>(`1073741824 B`) | `delete` | Apache NiFi (Ibrahim) | PySpark (Fevronia) |
+| **`crashes.dlq`** | طابور الرسائل المعطوبة (Dead Letter Queue) | **1** | **1** | **14 يوم**<br/>(`1209600000 ms`) | **512 MB**<br/>(`536870912 B`) | **256 MB**<br/>(`268435456 B`) | `delete` | Apache NiFi / PySpark | Data Quality / DevOps |
 
 ### 🔍 القرارات الهندسية وراء الإعدادات:
 1. **عدد الـ Partitions (3 للأقسام الرئيسية):**
@@ -40,9 +41,10 @@ flowchart LR
    * تم اختيار قسم واحد فقط (1 Partition) لـ `crashes.dlq` لضمان الترتيب الزمني الصارم (Strict Ordering) لجميع الرسائل التالفة لسهولة فحصها وتشخيصها بالترتيب.
 2. **معامل النسخ (Replication Factor = 1):**
    * بيئة التطوير المحلية (Local Development) تعتمد على Single-Broker؛ لذا معامل النسخ 1 هو الخيار الصحيح والمطابق للمعمارية المحلية.
-3. **فترات الاحتفاظ وسقف الذاكرة (Retention Policies):**
+3. **فترات الاحتفاظ وسقف الذاكرة (Retention & Segment Policies):**
    * تم ضبط سقف زمني (7 أيام للبيانات الطبيعية، و 14 يوماً للأخطاء لتوفير نافذة تصحيح أطول).
    * تم وضع حد تخزين أقصى (`retention.bytes`) لكل قسم لمنع تراكم السجلات وامتلاء مساحة القرص المحلي لجهاز المطور.
+   * تم ضبط `segment.bytes` لـ `crashes.dlq` عند **256 MB** لضمان تحقق الشرط `segment.bytes <= retention.bytes` (512 MB)، لأن Kafka لا ينفّذ الحذف المبني على الحجم إلا على الـ Closed Segments.
 
 ---
 
@@ -93,8 +95,8 @@ docker compose -f infrastructure/docker-compose.yml up -d
 الملف: `infrastructure/create_topics.sh`  
 يدعم التحقق من وجود Broker، والإنشاء الآمن (`--if-not-exists`)، وتحديث إعدادات الـ Retention:
 ```bash
-# تشغيل من داخل حاوية كافكا أو من داخل شبكة دوكر:
-docker exec -i kafka bash /infrastructure/create_topics.sh localhost:9092
+# تشغيل من Git Bash / Linux / macOS:
+docker exec -i kafka bash -s localhost:9092 < infrastructure/create_topics.sh
 
 # أو تشغيله عبر باورشل من جهاز الويندوز:
 powershell -ExecutionPolicy Bypass -File infrastructure/create_topics.ps1
@@ -123,7 +125,7 @@ producer.send('crashes.raw', value={"event_id": "CRASH-2026-001", ...})
 ### 👤 إبراهيم (Ibrahim - NiFi Ingestion / S1-10):
 * **العنوان المطلوب في معالجات NiFi:** `kafka:9092` (لأن NiFi يعمل داخل شبكة Docker).
 * **المستهلك (Consumer):** المعالج `ConsumeKafka_2_6` يستمع لـ `crashes.raw`.
-* **المنتج (Producer):** المعالج `PublishKafka_2_6` ينشر البيانات المنقاة إلى `crashes.cleaned`.
+* **المنتج (Producer):** المعالج `PublishKafka_2_6` ينشر البيانات المنقاة المطابقة للعقد إلى `crashes.cleaned`، ويوجه السجلات التالفة أو المخالفة للعقد فوراً إلى `crashes.dlq`.
 
 ### 👤 فيبرونيا (Fevronia - Spark Streaming / S1-12):
 * **العنوان المطلوب:** `localhost:29092` (عند تشغيل PySpark محلياً على الويندوز)، أو `kafka:9092` (لو تم تشغيل Spark داخل Docker).

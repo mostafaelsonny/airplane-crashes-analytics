@@ -40,6 +40,7 @@ echo "[SUCCESS] Kafka broker is ready!"
 #   $3: Replication factor
 #   $4: Retention (ms)
 #   $5: Retention (bytes per partition)
+#   $6: Segment size (bytes) — must be <= retention.bytes for size-based cleanup
 # ------------------------------------------------------------------------------
 create_or_configure_topic() {
     local topic="$1"
@@ -47,12 +48,13 @@ create_or_configure_topic() {
     local replication="$3"
     local retention_ms="$4"
     local retention_bytes="$5"
+    local segment_bytes="${6:-1073741824}"
 
     echo "----------------------------------------------------------"
     echo "[TOPIC] Configuring topic: ${topic}"
     echo "        Partitions: ${partitions} | Replication: ${replication}"
     echo "        Retention MS: ${retention_ms} (~$(( retention_ms / 86400000 )) days)"
-    echo "        Retention Bytes: ${retention_bytes} bytes"
+    echo "        Retention Bytes: ${retention_bytes} bytes | Segment Bytes: ${segment_bytes} bytes"
 
     # Create topic if not exists
     kafka-topics --bootstrap-server "${BOOTSTRAP_SERVER}" \
@@ -62,13 +64,13 @@ create_or_configure_topic() {
         --replication-factor "${replication}" \
         --config retention.ms="${retention_ms}" \
         --config retention.bytes="${retention_bytes}" \
-        --config segment.bytes=1073741824
+        --config segment.bytes="${segment_bytes}"
 
     # Enforce/update configurations in case topic already existed
     kafka-configs --bootstrap-server "${BOOTSTRAP_SERVER}" \
         --entity-type topics --entity-name "${topic}" \
         --alter \
-        --add-config retention.ms="${retention_ms}",retention.bytes="${retention_bytes}" > /dev/null 2>&1 || true
+        --add-config retention.ms="${retention_ms}",retention.bytes="${retention_bytes}",segment.bytes="${segment_bytes}"
 
     echo "[SUCCESS] Topic '${topic}' is verified and configured."
 }
@@ -78,27 +80,27 @@ create_or_configure_topic() {
 # Purpose: Raw ingested aircraft accident events from Python Producer.
 # Partitions: 3 (Enables parallel processing by downstream NiFi/Spark consumers)
 # Replication: 1 (Single-broker dev setup)
-# Retention: 7 days (604,800,000 ms) | 1 GB per partition
+# Retention: 7 days (604,800,000 ms) | 1 GB per partition | Segment: 1 GB
 # ------------------------------------------------------------------------------
-create_or_configure_topic "crashes.raw" 3 1 604800000 1073741824
+create_or_configure_topic "crashes.raw" 3 1 604800000 1073741824 1073741824
 
 # ------------------------------------------------------------------------------
 # Topic 2: crashes.cleaned
 # Purpose: Validated, enriched, and schema-compliant events output by NiFi.
 # Partitions: 3 (Matches raw partitions for smooth stream transformations)
 # Replication: 1
-# Retention: 7 days (604,800,000 ms) | 1 GB per partition
+# Retention: 7 days (604,800,000 ms) | 1 GB per partition | Segment: 1 GB
 # ------------------------------------------------------------------------------
-create_or_configure_topic "crashes.cleaned" 3 1 604800000 1073741824
+create_or_configure_topic "crashes.cleaned" 3 1 604800000 1073741824 1073741824
 
 # ------------------------------------------------------------------------------
 # Topic 3: crashes.dlq (Dead Letter Queue)
 # Purpose: Malformed, corrupt, or contract-violating records quarantined for review.
 # Partitions: 1 (Sequential ordering of error events for diagnosis)
 # Replication: 1
-# Retention: 14 days (1,209,600,000 ms) | 512 MB
+# Retention: 14 days (1,209,600,000 ms) | 512 MB | Segment: 256 MB (<= retention.bytes)
 # ------------------------------------------------------------------------------
-create_or_configure_topic "crashes.dlq" 1 1 1209600000 536870912
+create_or_configure_topic "crashes.dlq" 1 1 1209600000 536870912 268435456
 
 echo "=========================================================="
 echo "  All Topics Created Successfully! Current Cluster Topics:"
