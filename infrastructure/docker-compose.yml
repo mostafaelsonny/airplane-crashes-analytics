@@ -124,6 +124,26 @@ services:
       start_period: 60s
 
   # ─────────────────────────────────────────────
+  # 2b. Kafka Topics Initializer (Runs once & exits)
+  #     Author : Rovan (S1-09)
+  #     Ensures all required topics (crashes.raw, crashes.cleaned, crashes.dlq)
+  #     and retention policies are created automatically on startup.
+  # ─────────────────────────────────────────────
+  kafka-init:
+    image: confluentinc/cp-kafka:7.4.0
+    container_name: kafka-init
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks:
+      - airplane_network
+    volumes:
+      - ./create_topics.sh:/tmp/create_topics.sh:ro
+    entrypoint: ["/bin/bash", "-c", "tr -d '\\r' < /tmp/create_topics.sh > /tmp/run.sh && chmod +x /tmp/run.sh && /tmp/run.sh kafka:9092"]
+    restart: "no"
+    logging: *default-logging
+
+  # ─────────────────────────────────────────────
   # 3. PostgreSQL 15
   #    RAM cap : 1 GB
   #    CPU cap : 1 core
