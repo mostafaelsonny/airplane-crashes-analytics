@@ -1,17 +1,12 @@
--- ==============================================================================
--- 001_create_tables.sql - Real-Time Airplane Crashes Analytics
--- Author: Monzer (Database Engineer)
--- Supervised by: Mostafa (Team Leader & Architect)
--- ==============================================================================
 
 CREATE TABLE IF NOT EXISTS accidents (
     event_id VARCHAR(50) PRIMARY KEY,
     event_date DATE NOT NULL,
     event_time VARCHAR(20),
-    country VARCHAR(100),
+    country VARCHAR(100) NOT NULL,
     location TEXT,
-    latitude DOUBLE PRECISION,
-    longitude DOUBLE PRECISION,
+    latitude DOUBLE PRECISION CHECK (latitude BETWEEN -90 AND 90),
+    longitude DOUBLE PRECISION CHECK (longitude BETWEEN -180 AND 180),
     aircraft_make VARCHAR(150),
     aircraft_model VARCHAR(150),
     injury_severity VARCHAR(50),
@@ -22,11 +17,6 @@ CREATE TABLE IF NOT EXISTS accidents (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- Indexes for performance & analytics
 CREATE INDEX IF NOT EXISTS idx_accidents_date ON accidents(event_date);
 CREATE INDEX IF NOT EXISTS idx_accidents_country ON accidents(country);
 CREATE INDEX IF NOT EXISTS idx_accidents_make ON accidents(aircraft_make);
-
--- Comments
-COMMENT ON TABLE accidents IS 'جدول تخزين حوادث الطيران المعالجة لحظياً عبر Spark Streaming';
-COMMENT ON COLUMN accidents.event_id IS 'المعرف الفريد للحادث - Primary Key';
