@@ -2,84 +2,65 @@
 
 **Task:** S1-03 — Apache NiFi Environment Setup & PoC Flow  
 **Owner:** Ebrahim — ETL Engineer  
-**NiFi:** `apache/nifi:1.23.2` (the version pinned by the team Compose file)  
+**NiFi version:** `1.23.2`  
 **Kafka / Zookeeper:** Confluent Platform `7.4.0`
 
-## Purpose
+## Purpose and current PoC
 
-This learning flow generates an aircraft accident JSON FlowFile, extracts `event_id` and `country` as FlowFile attributes, adds ETL metadata, and logs the result. It does not consume from or publish to Kafka; Kafka integration belongs to the later end-to-end ETL task.
+The Process Group **Aircraft Accidents ETL** contains a small learning flow. It generates a sample aircraft accident as JSON, extracts two fields into FlowFile attributes, adds ETL metadata, and logs the attributes.
+
+| Order | Processor | What it does | Relationship |
+|---|---|---|---|
+| 1 | `GenerateFlowFile` — Generate Sample Accident JSON | Creates one sample JSON FlowFile every 5 seconds. | `success` → EvaluateJsonPath |
+| 2 | `EvaluateJsonPath` — Extract Accident Attributes | Extracts `event_id` and `country` into FlowFile attributes. | `matched` → UpdateAttribute |
+| 3 | `UpdateAttribute` — Add ETL Timestamp | Adds `etl.processed_at` and `etl.stage=poc` as FlowFile attributes. The JSON content remains unchanged. | `success` → LogAttribute |
+| 4 | `LogAttribute` — Log Processed Attributes | Logs FlowFile properties for inspection. | `success` auto-terminated |
+
+The PoC is not the production ETL: it does not read from or publish to Kafka, validate arbitrary records, or route bad records to a DLQ. Those steps belong to the integrated flow planned for S1-10.
+
+## Kafka processors to inspect
+
+The NiFi 1.23.2 Kafka processor properties were reviewed for the planned S1-10 flow. The table records recommended settings for that flow; these processors are not part of the current PoC, and no Kafka messages were consumed or published during this test.
+
+| Processor | Setting | Value for the team flow | Notes |
+|---|---|---|---|
+| Both | `Kafka Brokers` | `kafka:9092` | Docker-internal broker address. Use `PLAINTEXT` for the Compose listener. |
+| `ConsumeKafka_2_6` | `Topic Name(s)` | `crashes.raw` | Input topic for raw crash events. |
+| `ConsumeKafka_2_6` | `Group ID` | `aircraft-accidents-nifi` | Stable, dedicated consumer-group ID; use the same value across restarts of this flow. |
+| `ConsumeKafka_2_6` | `Offset Reset` | `earliest` for a new group when retained messages should be replayed | This setting applies when the group has no valid committed offset. NiFi's default is `latest`; choose it when a fresh group should receive only new messages. Allowed values are `earliest`, `latest`, and `none`. |
+| `PublishKafka_2_6` — valid branch | `Topic Name` | `crashes.cleaned` | Destination for records that pass validation. |
+| `PublishKafka_2_6` — invalid branch | `Topic Name` | `crashes.dlq` | Destination for malformed or invalid records. Use a separate publisher or a topic expression after routing. |
+| Both publishers | `Delivery Guarantee` | `Guarantee Replicated Delivery` | NiFi's default; waits for Kafka acknowledgement according to the topic's replication configuration. The Compose setup has one broker; if a topic uses replication factor `1`, it has no second broker replica to protect against loss of that broker. |
+
+NiFi's `ConsumeKafka_2_6` supports the listed offset-reset choices; its documented default is `latest`. `PublishKafka_2_6` offers best-effort, single-node, and replicated delivery guarantees, with replicated delivery as the default. See the [NiFi 1.23.2 ConsumeKafka_2_6 reference](https://nifi.apache.org/docs/nifi-docs/components/org.apache.nifi/nifi-kafka-2-6-nar/1.23.2/org.apache.nifi.processors.kafka.pubsub.ConsumeKafka_2_6/index.html) and [PublishKafka_2_6 reference](https://nifi.apache.org/docs/nifi-docs/components/org.apache.nifi/nifi-kafka-2-6-nar/1.23.2/org.apache.nifi.processors.kafka.pubsub.PublishKafka_2_6/index.html).
 
 ## Start the team environment
 
-The shared infrastructure definition is `infrastructure/docker-compose.yml`. From the repository root, start the team services with:
+From the repository root, start NiFi and its Kafka dependencies with the team Compose file:
 
 ```powershell
 docker compose -f infrastructure/docker-compose.yml up -d zookeeper kafka nifi
 ```
 
-Check startup and service health:
+Check service status:
 
 ```powershell
 docker compose -f infrastructure/docker-compose.yml ps
 ```
 
-Open [https://localhost:8443/nifi](https://localhost:8443/nifi). Use `NIFI_USERNAME` and `NIFI_PASSWORD` from `infrastructure/.env`, if configured; otherwise the Compose defaults are `admin` and `AdminPassword123!`. The browser may warn that the local development certificate is self-signed. Confirm only for this `localhost` service.
+Open [https://localhost:8443/nifi](https://localhost:8443/nifi). Use the `NIFI_USERNAME` and `NIFI_PASSWORD` values configured for the environment. The local development certificate may trigger a browser warning.
 
-The team Compose file is pinned to NiFi **1.23.2**. This PoC was created, run, and exported from that version. Any older local NiFi container is separate and should remain stopped while the team stack uses port `8443`. This flow and its JSON export do not depend on a workstation-specific Compose override.
+## Verify the PoC
 
-## Process Group
+Open **Aircraft Accidents ETL**, start the four PoC processors, and confirm that FlowFiles move through the chain and the queues return to zero. In the LogAttribute output, confirm these attributes are present:
 
-The root-level Process Group is named **Aircraft Accidents ETL**. Its description identifies it as a sandbox for generating a sample accident JSON FlowFile, extracting attributes, adding ETL metadata, and logging the result.
+- `event_id=POC-ACC-0001`
+- `country=Egypt`
+- `etl.processed_at` with a generated timestamp
+- `etl.stage=poc`
 
-A **Process Group** is a canvas boundary for related processors and connections. A **FlowFile** is NiFi's unit of data: it carries the JSON content and attributes such as `event_id`, `country`, and `etl.processed_at`. **Relationships** such as `success` and `matched` decide which connection queue receives a FlowFile.
-
-## PoC processor chain
-
-| Order | Processor | Configuration | Relationship |
-|---|---|---|---|
-| 1 | `GenerateFlowFile` — Generate Sample Accident JSON | Scheduling period: `5 sec`; content format: text; MIME type: `application/json`; custom text is the JSON sample below | `success` → EvaluateJsonPath |
-| 2 | `EvaluateJsonPath` — Extract Accident Attributes | Destination: FlowFile attributes; dynamic properties: `event_id` = `$.event_id`, `country` = `$.country` | `matched` → UpdateAttribute; `failure` and `unmatched` auto-terminated for this known-valid sample |
-| 3 | `UpdateAttribute` — Add ETL Timestamp | `etl.processed_at` = `${now():format("yyyy-MM-dd'T'HH:mm:ss.SSSXXX")}`; `etl.stage` = `poc` | `success` → LogAttribute |
-| 4 | `LogAttribute` — Log Processed Attributes | Log FlowFile properties at `info`; payload logging disabled | `success` auto-terminated |
-
-The generator's sample JSON:
-
-```json
-{
-  "event_id": "POC-ACC-0001",
-  "event_date": "2026-11-30",
-  "event_time": "14:00:00",
-  "country": "Egypt",
-  "location": "Cairo",
-  "latitude": 30.0444,
-  "longitude": 31.2357,
-  "aircraft_make": "Boeing",
-  "aircraft_model": "737-800",
-  "injury_severity": "Non-Fatal",
-  "fatal_injuries": 0,
-  "serious_injuries": 1,
-  "minor_injuries": 2
-}
-```
-
-## Kafka processors to inspect
-
-The Compose network exposes Kafka to NiFi at `kafka:9092`. The NiFi 1.23.2 image provides `ConsumeKafka_2_6` and `PublishKafka_2_6`. For the later production flow, consume from `crashes.raw`, validate and route records, then publish valid records to `crashes.cleaned` and invalid records to `crashes.dlq`. Kafka processors are not connected or enabled in this PoC.
-
-## Validate and stop the PoC
-
-Start the Process Group and confirm the GenerateFlowFile counter increases about every five seconds, FlowFiles pass through the chain, and all three queues drain. Inspect Data Provenance or a FlowFile's attributes and confirm `event_id`, `country`, `etl.processed_at`, and `etl.stage`. Check Bulletins and NiFi logs if any processor is invalid.
-
-After checking the flow, stop the Process Group to stop periodic sample generation. For the verified run, all four processors were valid and stopped, 20 FlowFiles had passed through the chain, and all three queues were empty. This is a low-volume test and should not create backpressure.
+After the check, stop the processors. The generator otherwise continues creating a sample FlowFile every five seconds. The latest verification screenshot showed all four processors stopped and every queue at `0`.
 
 ## Exported flow
 
-The importable NiFi JSON flow definition is [`../../nifi/flows/poc_flow.json`](../../nifi/flows/poc_flow.json). It was downloaded from the running NiFi 1.23.2 Process Group and contains four processors using the `1.23.2` processor bundles. In NiFi, use the canvas or Process Group menu's **Upload flow definition** action to import it, then review the group before starting it.
-
-## Verification status
-
-- NiFi Web UI/API responded at `https://localhost:8443/nifi` on version `1.23.2`.
-- The **Aircraft Accidents ETL** Process Group contains the four processors listed above.
-- All processors were stopped after the check; their run status was `Stopped` and the three connection queues each contained `0` FlowFiles.
-- The exported JSON contains the live group's four processors and uses bundle version `1.23.2`.
-- Kafka processor availability was inspected; Kafka consumption and publication were not part of this PoC and were not tested.
+The NiFi flow definition is [`../../nifi/flows/poc_flow.json`](../../nifi/flows/poc_flow.json). It contains the **Aircraft Accidents ETL** Process Group and the four PoC processors, exported from NiFi `1.23.2`. Import it with NiFi's **Upload flow definition** action, then review the group before starting it.
