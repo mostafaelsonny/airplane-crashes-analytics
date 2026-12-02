@@ -1,4 +1,3 @@
-
 import argparse
 import hashlib
 import json
@@ -28,7 +27,7 @@ BOOTSTRAP_SERVERS = os.getenv(
 )
 
 DEFAULT_TOPIC = os.getenv(
-    "KAFKA_TOPIC", "aviation-accidents"
+    "KAFKA_TOPIC", "crashes.raw"
 )
 
 SAMPLE_PATHS = [
@@ -107,7 +106,6 @@ def create_producer():
     )
 
 
-
 def connect_with_retry(topic, max_retries=10):
     for attempt in range(max_retries):
         producer = None
@@ -154,6 +152,7 @@ def connect_with_retry(topic, max_retries=10):
 
 def send_record(producer, record, topic, max_retries=5):
     record_key = get_record_key(record)
+    event_id = record.get("event_id") or record.get("Event ID") or "UNKNOWN"
 
     for attempt in range(max_retries):
         try:
@@ -166,7 +165,8 @@ def send_record(producer, record, topic, max_retries=5):
             metadata = future.get(timeout=30)
 
             logger.info(
-                "Record sent successfully | Topic: %s | Partition: %s | Offset: %s",
+                "Record sent successfully | Event ID: %s | Topic: %s | Partition: %s | Offset: %s",
+                event_id,
                 metadata.topic,
                 metadata.partition,
                 metadata.offset
@@ -176,10 +176,11 @@ def send_record(producer, record, topic, max_retries=5):
 
         except Exception as error:
             logger.error(
-                "Failed to send record | Attempt: %s/%s | Error: %s",
+                "Failed to send record | Event ID: %s | Attempt: %s/%s | Error: %s",
+                event_id,
                 attempt + 1,
                 max_retries,
-                error
+                error,
             )
 
             try:
@@ -201,54 +202,90 @@ def send_record(producer, record, topic, max_retries=5):
 def run_producer(args):
     if args.mode == "test":
         file_path = args.file or find_sample_file()
-    else:
+
+    elif args.mode == "full":
         if not args.full_file:
-            raise ValueError(
-                "Please provide --full-file when using full mode."
-            )
+            raise ValueError("Please provide --full-file when using full mode.")
         file_path = args.full_file
 
+    else:
+        file_path = args.full_file or args.file or find_sample_file()
+
     records = load_data(file_path)
+
+    if not records:
+        raise ValueError("No valid records found.")
+
     topic = args.topic
     producer = connect_with_retry(topic)
 
     total_sent = 0
+    interrupted = False
 
     try:
-        for start in range(0, len(records), args.batch_size):
-            batch = records[start:start + args.batch_size]
+        if args.mode == "continuous":
+            cycle = 0
 
-            logger.info(
-                "Processing batch %s",
-                start // args.batch_size + 1
-            )
+            while True:
+                cycle += 1
 
-            for record in batch:
-                producer = send_record(
-                    producer,
-                    record,
-                    args.topic
+                logger.info("Starting continuous cycle %s", cycle)
+
+                for start in range(0, len(records), args.batch_size):
+                    batch = records[start : start + args.batch_size]
+
+                    logger.info(
+                        "Processing batch %s in cycle %s",
+                        start // args.batch_size + 1,
+                        cycle,
+                    )
+
+                    for record in batch:
+                        producer = send_record(producer, record, topic)
+
+                        total_sent += 1
+
+                        if args.speed > 0:
+                            time.sleep(1 / args.speed)
+
+                    producer.flush()
+
+                    logger.info("Batch completed. Total sent: %s", total_sent)
+
+                logger.info(
+                    "Continuous cycle %s completed. Restarting dataset...", cycle
                 )
 
-                total_sent += 1
+        else:
+            for start in range(0, len(records), args.batch_size):
+                batch = records[start : start + args.batch_size]
 
-                if args.speed > 0:
-                    time.sleep(1 / args.speed)
+                logger.info("Processing batch %s", start // args.batch_size + 1)
 
-            producer.flush()
+                for record in batch:
+                    producer = send_record(producer, record, topic)
 
-            logger.info(
-                "Batch completed. Total sent: %s",
-                total_sent
-            )
+                    total_sent += 1
+
+                    if args.speed > 0:
+                        time.sleep(1 / args.speed)
+
+                producer.flush()
+
+                logger.info("Batch completed. Total sent: %s", total_sent)
+
+    except KeyboardInterrupt:
+        interrupted = True
+
+        logger.warning("Shutdown requested by user. Stopping gracefully...")
 
     finally:
         producer.close()
 
-    logger.info(
-        "Producer finished. Total records sent: %s",
-        total_sent
-    )
+    if interrupted:
+        logger.info("Producer stopped by user. Total records sent: %s", total_sent)
+    else:
+        logger.info("Producer finished. Total records sent: %s", total_sent)
 
 
 def main():
@@ -272,7 +309,7 @@ def main():
 
     parser.add_argument(
         "--mode",
-        choices=["test", "full"],
+        choices=["test", "full", "continuous"],
         default="test"
     )
 
