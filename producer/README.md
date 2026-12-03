@@ -43,7 +43,7 @@ pip install -r producer/requirements.txt
 
 ## 5. Environment Configuration
 
-he Producer loads environment variables from both the project root .env file and infrastructure/.env.
+The Producer loads environment variables from both the project root .env file and infrastructure/.env.
 
 To configure the environment, copy the example file:
 
@@ -141,3 +141,9 @@ The Producer serializes the input records into JSON messages and publishes them 
 Press `Ctrl + C` to stop the Producer gracefully.
 
 The application closes its Kafka connection and reports the total number of successfully sent records.
+
+## 12. Infrastructure & Network Verification Notes
+
+- Speed calculation: `--speed N` sends `N` records per second (e.g. `--speed 2` sends one record every `0.5s`; `--speed 0` disables throttling).
+- Failover verification: Tested against mid-stream `kafka` container stop/start via `localhost:29092`; Producer automatically recovered via exponential backoff and delivered all 100 sample records cleanly.
+- For multi-container network audit results and container troubleshooting, see [docs/infrastructure/network_audit.md](../docs/infrastructure/network_audit.md) and [docs/infrastructure/environment_setup.md](../docs/infrastructure/environment_setup.md).
