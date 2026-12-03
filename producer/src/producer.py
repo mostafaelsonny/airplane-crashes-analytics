@@ -14,6 +14,7 @@ from kafka.errors import KafkaError
 BASE_DIR = Path(__file__).resolve().parents[2]
 
 load_dotenv(BASE_DIR / ".env")
+load_dotenv(BASE_DIR / "infrastructure" / ".env")
 
 logging.basicConfig(
     level=logging.INFO,
@@ -22,20 +23,21 @@ logging.basicConfig(
 
 logger = logging.getLogger("NTSB-Producer")
 
-BOOTSTRAP_SERVERS = os.getenv(
-    "KAFKA_BOOTSTRAP_SERVERS", "localhost:9092"
+BOOTSTRAP_SERVERS = (
+    os.getenv("KAFKA_BOOTSTRAP_SERVERS")
+    or os.getenv("KAFKA_BOOTSTRAP_SERVERS_LOCAL")
+    or "localhost:29092"
 )
 
-DEFAULT_TOPIC = os.getenv(
-    "KAFKA_TOPIC", "crashes.raw"
+DEFAULT_TOPIC = (
+    os.getenv("KAFKA_TOPIC")
+    or os.getenv("KAFKA_TOPIC_RAW")
+    or "crashes.raw"
 )
 
 SAMPLE_PATHS = [
     BASE_DIR / "tests" / "integration" / "data" / "sample_accidents.json",
-    BASE_DIR / "docs" / "data" / "sample_records.json",
-    BASE_DIR / "sample_records.json",
 ]
-
 
 def find_sample_file():
     for path in SAMPLE_PATHS:
@@ -69,10 +71,26 @@ def load_data(file_path):
             logger.warning("Skipping invalid record at index %s", index)
             continue
 
+        required_fields = ["event_id", "event_date", "country"]
+
+        missing_fields = [
+            field for field in required_fields
+            if record.get(field) is None or record.get(field) == ""
+        ]
+
+        if missing_fields:
+            logger.warning(
+                "Skipping invalid record at index %s. Missing fields: %s",
+                index,
+                missing_fields
+            )
+            continue
+
         valid_records.append(record)
 
     logger.info("Loaded %s valid accident records", len(valid_records))
     return valid_records
+
 
 
 def get_record_key(record):

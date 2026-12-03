@@ -43,15 +43,22 @@ pip install -r producer/requirements.txt
 
 ## 5. Environment Configuration
 
-Create or update the `.env` file in the project root:
+he Producer loads environment variables from both the project root .env file and infrastructure/.env.
 
-```env
-KAFKA_BOOTSTRAP_SERVERS=localhost:29092
-KAFKA_TOPIC=crashes.raw
-```
+To configure the environment, copy the example file:
 
-The default Kafka topic is `crashes.raw`.
+Copy-Item infrastructure/.env.example infrastructure/.env
 
+For running the Producer from the Windows host, the following Kafka settings are used:
+
+KAFKA_BOOTSTRAP_SERVERS_LOCAL=localhost:29092
+KAFKA_TOPIC_RAW=crashes.raw
+
+The default Kafka bootstrap server is localhost:29092, and the default topic is crashes.raw.
+
+For Docker containers, the internal Kafka address is kafka:9092.
+
+Never commit the actual .env file.
 ## 6. Running the Producer
 
 ### Test Mode
@@ -121,9 +128,13 @@ The following scenarios have been tested:
 
 ## 10. Data Contract
 
-The final JSON schema and field validation rules must be aligned with the officially approved project Data Contract.
+The Producer follows the officially approved project Data Contract defined in docs/data/data_contract.md.
 
-The current Producer serializes input records into JSON. Full contract compliance must be verified after the official contract is approved.
+The input JSON records use the agreed field names and data types.
+
+The integration sample file tests/integration/data/sample_accidents.json contains 100 records that have been reviewed and verified against the approved Data Contract.
+
+The Producer serializes the input records into JSON messages and publishes them to the configured Kafka topic.
 
 ## 11. Shutdown
 
