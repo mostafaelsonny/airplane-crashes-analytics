@@ -1,0 +1,520 @@
+{
+  "flowContents": {
+    "identifier": "3c12824c-6ab4-3823-93b1-d49e37244043",
+    "instanceIdentifier": "2ccb5f35-01a2-1000-83c0-f4db1f98890e",
+    "name": "Aircraft Accidents ETL",
+    "comments": "PoC sandbox: generate aircraft accident JSON, extract attributes, add ETL metadata, and log. Kafka is for the integrated ETL task.",
+    "position": {
+      "x": 0.0,
+      "y": 0.0
+    },
+    "processGroups": [],
+    "remoteProcessGroups": [],
+    "processors": [
+      {
+        "identifier": "cdcddd05-462d-3f5f-bfb1-3c17efb3d931",
+        "instanceIdentifier": "2ccc16fc-01a2-1000-8aa4-703c792cf38a",
+        "name": "Add ETL Timestamp",
+        "comments": "",
+        "position": {
+          "x": 640.0,
+          "y": 0.0
+        },
+        "type": "org.apache.nifi.processors.attributes.UpdateAttribute",
+        "bundle": {
+          "group": "org.apache.nifi",
+          "artifact": "nifi-update-attribute-nar",
+          "version": "1.23.2"
+        },
+        "properties": {
+          "Delete Attributes Expression": null,
+          "Store State": "Do not store state",
+          "canonical-value-lookup-cache-size": "100",
+          "etl.processed_at": "${now():format(\"yyyy-MM-dd'T'HH:mm:ss.SSSXXX\")}",
+          "Stateful Variables Initial Value": null,
+          "etl.stage": "poc"
+        },
+        "propertyDescriptors": {
+          "Delete Attributes Expression": {
+            "name": "Delete Attributes Expression",
+            "displayName": "Delete Attributes Expression",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "Store State": {
+            "name": "Store State",
+            "displayName": "Store State",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "canonical-value-lookup-cache-size": {
+            "name": "canonical-value-lookup-cache-size",
+            "displayName": "Cache Value Lookup Cache Size",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "etl.processed_at": {
+            "name": "etl.processed_at",
+            "displayName": "etl.processed_at",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "Stateful Variables Initial Value": {
+            "name": "Stateful Variables Initial Value",
+            "displayName": "Stateful Variables Initial Value",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "etl.stage": {
+            "name": "etl.stage",
+            "displayName": "etl.stage",
+            "identifiesControllerService": false,
+            "sensitive": false
+          }
+        },
+        "style": {},
+        "schedulingPeriod": "0 sec",
+        "schedulingStrategy": "TIMER_DRIVEN",
+        "executionNode": "ALL",
+        "penaltyDuration": "30 sec",
+        "yieldDuration": "1 sec",
+        "bulletinLevel": "WARN",
+        "runDurationMillis": 25,
+        "concurrentlySchedulableTaskCount": 1,
+        "autoTerminatedRelationships": [],
+        "scheduledState": "ENABLED",
+        "retryCount": 10,
+        "retriedRelationships": [],
+        "backoffMechanism": "PENALIZE_FLOWFILE",
+        "maxBackoffPeriod": "10 mins",
+        "componentType": "PROCESSOR",
+        "groupIdentifier": "3c12824c-6ab4-3823-93b1-d49e37244043"
+      },
+      {
+        "identifier": "077beb5b-e33e-3925-b8f7-4f5f6cae1fea",
+        "instanceIdentifier": "2ccb5fc3-01a2-1000-9d36-9a3b4095755c",
+        "name": "Generate Sample Accident JSON",
+        "comments": "",
+        "position": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "type": "org.apache.nifi.processors.standard.GenerateFlowFile",
+        "bundle": {
+          "group": "org.apache.nifi",
+          "artifact": "nifi-standard-nar",
+          "version": "1.23.2"
+        },
+        "properties": {
+          "character-set": "UTF-8",
+          "File Size": "0B",
+          "mime-type": "application/json",
+          "generate-ff-custom-text": "{\n  \"event_id\": \"POC-ACC-0001\",\n  \"event_date\": \"2026-11-30\",\n  \"event_time\": \"14:00:00\",\n  \"country\": \"Egypt\",\n  \"location\": \"Cairo\",\n  \"latitude\": 30.0444,\n  \"longitude\": 31.2357,\n  \"aircraft_make\": \"Boeing\",\n  \"aircraft_model\": \"737-800\",\n  \"injury_severity\": \"Non-Fatal\",\n  \"fatal_injuries\": 0,\n  \"serious_injuries\": 1,\n  \"minor_injuries\": 2\n}",
+          "Batch Size": "1",
+          "Unique FlowFiles": "false",
+          "Mime Type": "application/json",
+          "Custom Text": "{\n  \"event_id\": \"POC-ACC-0001\",\n  \"event_date\": \"2026-11-30\",\n  \"event_time\": \"14:00:00\",\n  \"country\": \"Egypt\",\n  \"location\": \"Cairo\",\n  \"latitude\": 30.0444,\n  \"longitude\": 31.2357,\n  \"aircraft_make\": \"Boeing\",\n  \"aircraft_model\": \"737-800\",\n  \"injury_severity\": \"Non-Fatal\",\n  \"fatal_injuries\": 0,\n  \"serious_injuries\": 1,\n  \"minor_injuries\": 2\n}",
+          "Character Set": "UTF-8",
+          "Data Format": "Text"
+        },
+        "propertyDescriptors": {
+          "character-set": {
+            "name": "character-set",
+            "displayName": "Character Set",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "File Size": {
+            "name": "File Size",
+            "displayName": "File Size",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "mime-type": {
+            "name": "mime-type",
+            "displayName": "Mime Type",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "generate-ff-custom-text": {
+            "name": "generate-ff-custom-text",
+            "displayName": "Custom Text",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "Batch Size": {
+            "name": "Batch Size",
+            "displayName": "Batch Size",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "Unique FlowFiles": {
+            "name": "Unique FlowFiles",
+            "displayName": "Unique FlowFiles",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "Mime Type": {
+            "name": "Mime Type",
+            "displayName": "Mime Type",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "Custom Text": {
+            "name": "Custom Text",
+            "displayName": "Custom Text",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "Character Set": {
+            "name": "Character Set",
+            "displayName": "Character Set",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "Data Format": {
+            "name": "Data Format",
+            "displayName": "Data Format",
+            "identifiesControllerService": false,
+            "sensitive": false
+          }
+        },
+        "style": {},
+        "schedulingPeriod": "5 sec",
+        "schedulingStrategy": "TIMER_DRIVEN",
+        "executionNode": "ALL",
+        "penaltyDuration": "30 sec",
+        "yieldDuration": "1 sec",
+        "bulletinLevel": "WARN",
+        "runDurationMillis": 0,
+        "concurrentlySchedulableTaskCount": 1,
+        "autoTerminatedRelationships": [
+          "failure",
+          "unmatched"
+        ],
+        "scheduledState": "ENABLED",
+        "retryCount": 10,
+        "retriedRelationships": [],
+        "backoffMechanism": "PENALIZE_FLOWFILE",
+        "maxBackoffPeriod": "10 mins",
+        "componentType": "PROCESSOR",
+        "groupIdentifier": "3c12824c-6ab4-3823-93b1-d49e37244043"
+      },
+      {
+        "identifier": "769e1f4c-3d53-34d7-b6e2-330b22592749",
+        "instanceIdentifier": "2ccc16af-01a2-1000-c1ed-08b892f215c5",
+        "name": "Extract Accident Attributes",
+        "comments": "",
+        "position": {
+          "x": 320.0,
+          "y": 0.0
+        },
+        "type": "org.apache.nifi.processors.standard.EvaluateJsonPath",
+        "bundle": {
+          "group": "org.apache.nifi",
+          "artifact": "nifi-standard-nar",
+          "version": "1.23.2"
+        },
+        "properties": {
+          "Destination": "flowfile-attribute",
+          "country": "$.country",
+          "event_id": "$.event_id",
+          "Return Type": "auto-detect",
+          "Null Value Representation": "empty string",
+          "Path Not Found Behavior": "ignore"
+        },
+        "propertyDescriptors": {
+          "Destination": {
+            "name": "Destination",
+            "displayName": "Destination",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "country": {
+            "name": "country",
+            "displayName": "country",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "event_id": {
+            "name": "event_id",
+            "displayName": "event_id",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "Return Type": {
+            "name": "Return Type",
+            "displayName": "Return Type",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "Null Value Representation": {
+            "name": "Null Value Representation",
+            "displayName": "Null Value Representation",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "Path Not Found Behavior": {
+            "name": "Path Not Found Behavior",
+            "displayName": "Path Not Found Behavior",
+            "identifiesControllerService": false,
+            "sensitive": false
+          }
+        },
+        "style": {},
+        "schedulingPeriod": "0 sec",
+        "schedulingStrategy": "TIMER_DRIVEN",
+        "executionNode": "ALL",
+        "penaltyDuration": "30 sec",
+        "yieldDuration": "1 sec",
+        "bulletinLevel": "WARN",
+        "runDurationMillis": 0,
+        "concurrentlySchedulableTaskCount": 1,
+        "autoTerminatedRelationships": [
+          "failure",
+          "unmatched"
+        ],
+        "scheduledState": "ENABLED",
+        "retryCount": 10,
+        "retriedRelationships": [],
+        "backoffMechanism": "PENALIZE_FLOWFILE",
+        "maxBackoffPeriod": "10 mins",
+        "componentType": "PROCESSOR",
+        "groupIdentifier": "3c12824c-6ab4-3823-93b1-d49e37244043"
+      },
+      {
+        "identifier": "5f9a7093-9b38-3e3b-98a7-a36407e498a8",
+        "instanceIdentifier": "2ccc177d-01a2-1000-78d7-a2ccac94ad15",
+        "name": "Log Processed Attributes",
+        "comments": "",
+        "position": {
+          "x": 960.0,
+          "y": 0.0
+        },
+        "type": "org.apache.nifi.processors.standard.LogAttribute",
+        "bundle": {
+          "group": "org.apache.nifi",
+          "artifact": "nifi-standard-nar",
+          "version": "1.23.2"
+        },
+        "properties": {
+          "Log prefix": null,
+          "character-set": "UTF-8",
+          "Log FlowFile Properties": "true",
+          "Log Level": "info",
+          "attributes-to-ignore-regex": null,
+          "Attributes to Ignore": null,
+          "Attributes to Log": null,
+          "attributes-to-log-regex": ".*",
+          "Output Format": "Line per Attribute",
+          "Log Payload": "false"
+        },
+        "propertyDescriptors": {
+          "Log prefix": {
+            "name": "Log prefix",
+            "displayName": "Log prefix",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "character-set": {
+            "name": "character-set",
+            "displayName": "Character Set",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "Log FlowFile Properties": {
+            "name": "Log FlowFile Properties",
+            "displayName": "Log FlowFile Properties",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "Log Level": {
+            "name": "Log Level",
+            "displayName": "Log Level",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "attributes-to-ignore-regex": {
+            "name": "attributes-to-ignore-regex",
+            "displayName": "Attributes to Ignore by Regular Expression",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "Attributes to Ignore": {
+            "name": "Attributes to Ignore",
+            "displayName": "Attributes to Ignore",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "Attributes to Log": {
+            "name": "Attributes to Log",
+            "displayName": "Attributes to Log",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "attributes-to-log-regex": {
+            "name": "attributes-to-log-regex",
+            "displayName": "Attributes to Log by Regular Expression",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "Output Format": {
+            "name": "Output Format",
+            "displayName": "Output Format",
+            "identifiesControllerService": false,
+            "sensitive": false
+          },
+          "Log Payload": {
+            "name": "Log Payload",
+            "displayName": "Log Payload",
+            "identifiesControllerService": false,
+            "sensitive": false
+          }
+        },
+        "style": {},
+        "schedulingPeriod": "0 sec",
+        "schedulingStrategy": "TIMER_DRIVEN",
+        "executionNode": "ALL",
+        "penaltyDuration": "30 sec",
+        "yieldDuration": "1 sec",
+        "bulletinLevel": "WARN",
+        "runDurationMillis": 25,
+        "concurrentlySchedulableTaskCount": 1,
+        "autoTerminatedRelationships": [
+          "success"
+        ],
+        "scheduledState": "ENABLED",
+        "retryCount": 10,
+        "retriedRelationships": [],
+        "backoffMechanism": "PENALIZE_FLOWFILE",
+        "maxBackoffPeriod": "10 mins",
+        "componentType": "PROCESSOR",
+        "groupIdentifier": "3c12824c-6ab4-3823-93b1-d49e37244043"
+      }
+    ],
+    "inputPorts": [],
+    "outputPorts": [],
+    "connections": [
+      {
+        "identifier": "5b364fb2-938b-39f4-8262-374f8040e018",
+        "instanceIdentifier": "2ccc1862-01a2-1000-90a7-0bd870fb1750",
+        "name": "",
+        "source": {
+          "id": "769e1f4c-3d53-34d7-b6e2-330b22592749",
+          "type": "PROCESSOR",
+          "groupId": "3c12824c-6ab4-3823-93b1-d49e37244043",
+          "name": "Extract Accident Attributes",
+          "comments": "",
+          "instanceIdentifier": "2ccc16af-01a2-1000-c1ed-08b892f215c5"
+        },
+        "destination": {
+          "id": "cdcddd05-462d-3f5f-bfb1-3c17efb3d931",
+          "type": "PROCESSOR",
+          "groupId": "3c12824c-6ab4-3823-93b1-d49e37244043",
+          "name": "Add ETL Timestamp",
+          "comments": "",
+          "instanceIdentifier": "2ccc16fc-01a2-1000-8aa4-703c792cf38a"
+        },
+        "labelIndex": 1,
+        "zIndex": 0,
+        "selectedRelationships": [
+          "matched"
+        ],
+        "backPressureObjectThreshold": 10000,
+        "backPressureDataSizeThreshold": "1 GB",
+        "flowFileExpiration": "0 sec",
+        "prioritizers": [],
+        "bends": [],
+        "loadBalanceStrategy": "DO_NOT_LOAD_BALANCE",
+        "loadBalanceCompression": "DO_NOT_COMPRESS",
+        "componentType": "CONNECTION",
+        "groupIdentifier": "3c12824c-6ab4-3823-93b1-d49e37244043"
+      },
+      {
+        "identifier": "c95ed865-9721-3dcf-9115-0c0f2e351bc7",
+        "instanceIdentifier": "2ccc1806-01a2-1000-51b0-2153fe1215e1",
+        "name": "",
+        "source": {
+          "id": "077beb5b-e33e-3925-b8f7-4f5f6cae1fea",
+          "type": "PROCESSOR",
+          "groupId": "3c12824c-6ab4-3823-93b1-d49e37244043",
+          "name": "Generate Sample Accident JSON",
+          "comments": "",
+          "instanceIdentifier": "2ccb5fc3-01a2-1000-9d36-9a3b4095755c"
+        },
+        "destination": {
+          "id": "769e1f4c-3d53-34d7-b6e2-330b22592749",
+          "type": "PROCESSOR",
+          "groupId": "3c12824c-6ab4-3823-93b1-d49e37244043",
+          "name": "Extract Accident Attributes",
+          "comments": "",
+          "instanceIdentifier": "2ccc16af-01a2-1000-c1ed-08b892f215c5"
+        },
+        "labelIndex": 1,
+        "zIndex": 0,
+        "selectedRelationships": [
+          "success"
+        ],
+        "backPressureObjectThreshold": 10000,
+        "backPressureDataSizeThreshold": "1 GB",
+        "flowFileExpiration": "0 sec",
+        "prioritizers": [],
+        "bends": [],
+        "loadBalanceStrategy": "DO_NOT_LOAD_BALANCE",
+        "loadBalanceCompression": "DO_NOT_COMPRESS",
+        "componentType": "CONNECTION",
+        "groupIdentifier": "3c12824c-6ab4-3823-93b1-d49e37244043"
+      },
+      {
+        "identifier": "0f7fb82e-8f25-35df-8011-6f4b7bd81d62",
+        "instanceIdentifier": "2ccc189e-01a2-1000-25b4-bb9adf802a02",
+        "name": "",
+        "source": {
+          "id": "cdcddd05-462d-3f5f-bfb1-3c17efb3d931",
+          "type": "PROCESSOR",
+          "groupId": "3c12824c-6ab4-3823-93b1-d49e37244043",
+          "name": "Add ETL Timestamp",
+          "comments": "",
+          "instanceIdentifier": "2ccc16fc-01a2-1000-8aa4-703c792cf38a"
+        },
+        "destination": {
+          "id": "5f9a7093-9b38-3e3b-98a7-a36407e498a8",
+          "type": "PROCESSOR",
+          "groupId": "3c12824c-6ab4-3823-93b1-d49e37244043",
+          "name": "Log Processed Attributes",
+          "comments": "",
+          "instanceIdentifier": "2ccc177d-01a2-1000-78d7-a2ccac94ad15"
+        },
+        "labelIndex": 1,
+        "zIndex": 0,
+        "selectedRelationships": [
+          "success"
+        ],
+        "backPressureObjectThreshold": 10000,
+        "backPressureDataSizeThreshold": "1 GB",
+        "flowFileExpiration": "0 sec",
+        "prioritizers": [],
+        "bends": [],
+        "loadBalanceStrategy": "DO_NOT_LOAD_BALANCE",
+        "loadBalanceCompression": "DO_NOT_COMPRESS",
+        "componentType": "CONNECTION",
+        "groupIdentifier": "3c12824c-6ab4-3823-93b1-d49e37244043"
+      }
+    ],
+    "labels": [],
+    "funnels": [],
+    "controllerServices": [],
+    "variables": {},
+    "defaultFlowFileExpiration": "0 sec",
+    "defaultBackPressureObjectThreshold": 10000,
+    "defaultBackPressureDataSizeThreshold": "1 GB",
+    "componentType": "PROCESS_GROUP",
+    "flowFileConcurrency": "UNBOUNDED",
+    "flowFileOutboundPolicy": "STREAM_WHEN_AVAILABLE"
+  },
+  "externalControllerServices": {},
+  "parameterContexts": {},
+  "flowEncodingVersion": "1.0",
+  "parameterProviders": {},
+  "latest": false
+}
