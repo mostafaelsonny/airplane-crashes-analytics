@@ -1,16 +1,18 @@
 # ⚙️ Infrastructure & Docker Environment
 **المسؤول:** روان (Rovan) | Infrastructure Engineer  
-**Task:** `S1-02 — Docker & Kafka Infrastructure Setup`
+**Tasks:** `S1-02 — Docker & Kafka Infrastructure Setup` & `S1-09 — Kafka Topics & Networking Configuration`  
+**التوثيق التفصيلي للـ Topics:** راجع [docs/infrastructure/kafka_topics.md](../docs/infrastructure/kafka_topics.md)
 
 ---
 
 ## 📋 نظرة عامة
-يحتوي هذا المجلد على ملف `docker-compose.yml` الذي يُشغّل **4 خدمات** دفعةً واحدة على شبكة Docker موحدة (`airplane_network`):
+يحتوي هذا المجلد على ملف `docker-compose.yml` الذي يُشغّل **خدمات البنية التحتية** دفعةً واحدة على شبكة Docker موحدة (`airplane_network`):
 
 | الخدمة | الصورة | المنفذ | الغرض |
 |---|---|---|---|
 | **Zookeeper** | `confluentinc/cp-zookeeper:7.4.0` | `2181` | تنسيق وإدارة حالة Kafka Broker |
 | **Kafka** | `confluentinc/cp-kafka:7.4.0` | `9092` (داخلي) / `29092` (خارجي) | وسيط الرسائل الرئيسي للمشروع |
+| **kafka-init** | `confluentinc/cp-kafka:7.4.0` | - | تهيئة مواضيع كافكا تلقائياً عند الإقلاع والخروج فوراً |
 | **PostgreSQL** | `postgres:15-alpine` | `5432` | قاعدة البيانات النهائية لتخزين الحوادث |
 | **Apache NiFi** | `apache/nifi:1.23.2` | `8443` (HTTPS) | محرك ETL لتنظيف البيانات وتوجيهها |
 
