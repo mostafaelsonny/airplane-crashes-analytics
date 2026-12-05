@@ -3,10 +3,11 @@
 import logging
 import os
 import sys
+from pathlib import Path
 
 from dotenv import load_dotenv
 from pyspark.sql import DataFrame, SparkSession
-from pyspark.sql.functions import col, from_json, to_date, trim
+from pyspark.sql.functions import col, from_json, lit, substring, to_date, trim, when
 
 from postgres_writer import write_to_postgres
 from schema import ACCIDENT_SCHEMA
@@ -14,11 +15,6 @@ from schema import ACCIDENT_SCHEMA
 # Ensure PySpark worker processes use the active Python interpreter (important on Windows)
 os.environ.setdefault("PYSPARK_PYTHON", sys.executable)
 os.environ.setdefault("PYSPARK_DRIVER_PYTHON", sys.executable)
-if os.path.exists(r"D:\hadoop\bin\winutils.exe"):
-    os.environ.setdefault("HADOOP_HOME", r"D:\hadoop")
-    os.environ["PATH"] = r"D:\hadoop\bin;" + os.environ.get("PATH", "")
-if sys.platform == "win32" and "JAVA_TOOL_OPTIONS" not in os.environ:
-    os.environ["JAVA_TOOL_OPTIONS"] = "-Djavax.net.ssl.trustStoreType=WINDOWS-ROOT"
 
 logging.basicConfig(
     level=logging.INFO,
@@ -27,6 +23,23 @@ logging.basicConfig(
 logger = logging.getLogger("spark_consumer")
 
 SPARK_KAFKA_PACKAGE = "org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.0"
+
+# Column length limits matching database/init/001_create_tables.sql
+COLUMN_MAX_LENGTHS = {
+    "event_id": 50,
+    "event_time": 20,
+    "country": 100,
+    "aircraft_make": 150,
+    "aircraft_model": 150,
+    "injury_severity": 50,
+}
+
+
+def load_project_env() -> None:
+    """Load environment variables from project root .env and infrastructure/.env."""
+    base_dir = Path(__file__).resolve().parents[2]
+    load_dotenv(base_dir / ".env")
+    load_dotenv(base_dir / "infrastructure" / ".env")
 
 
 def create_spark_session(app_name: str = "AirplaneCrashes-Streaming") -> SparkSession:
@@ -41,45 +54,81 @@ def create_spark_session(app_name: str = "AirplaneCrashes-Streaming") -> SparkSe
 
 
 def parse_kafka_events(raw_df: DataFrame) -> DataFrame:
-    """Decode Kafka binary JSON payloads and filter invalid/incomplete records."""
+    """Decode Kafka binary JSON payloads, validate coordinates, and enforce column lengths."""
     parsed = (
         raw_df.selectExpr("CAST(value AS STRING) AS json_str")
         .select(from_json(col("json_str"), ACCIDENT_SCHEMA).alias("data"))
         .select("data.*")
     )
 
-    return (
-        parsed.filter(
-            col("event_id").isNotNull()
-            & (trim(col("event_id")) != "")
-            & col("event_date").isNotNull()
-            & to_date(col("event_date"), "yyyy-MM-dd").isNotNull()
-            & col("country").isNotNull()
-            & (trim(col("country")) != "")
-        )
-        .withColumn("event_id", trim(col("event_id")))
-        .withColumn("country", trim(col("country")))
-        .withColumn("aircraft_make", trim(col("aircraft_make")))
+    valid_df = parsed.filter(
+        col("event_id").isNotNull()
+        & (trim(col("event_id")) != "")
+        & col("event_date").isNotNull()
+        & to_date(col("event_date"), "yyyy-MM-dd").isNotNull()
+        & col("country").isNotNull()
+        & (trim(col("country")) != "")
     )
+
+    # Guard geographic coordinate ranges (convert out-of-range values to NULL)
+    coords_guarded = valid_df.withColumn(
+        "latitude",
+        when(
+            col("latitude").isNotNull()
+            & (col("latitude") >= -90.0)
+            & (col("latitude") <= 90.0),
+            col("latitude"),
+        ).otherwise(lit(None).cast("double")),
+    ).withColumn(
+        "longitude",
+        when(
+            col("longitude").isNotNull()
+            & (col("longitude") >= -180.0)
+            & (col("longitude") <= 180.0),
+            col("longitude"),
+        ).otherwise(lit(None).cast("double")),
+    )
+
+    # Enforce VARCHAR length limits matching PostgreSQL table definition
+    result_df = coords_guarded
+    for col_name, max_len in COLUMN_MAX_LENGTHS.items():
+        result_df = result_df.withColumn(
+            col_name,
+            when(
+                col(col_name).isNotNull(),
+                substring(trim(col(col_name)), 1, max_len),
+            ).otherwise(lit(None).cast("string")),
+        )
+
+    return result_df
 
 
 def main() -> None:
     """Start the Structured Streaming job consuming crashes.cleaned into PostgreSQL."""
-    load_dotenv()
+    load_project_env()
 
-    bootstrap_servers = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:29092")
-    topic = os.getenv("KAFKA_TOPIC_CLEANED", "crashes.cleaned")
+    bootstrap_servers = (
+        os.getenv("KAFKA_BOOTSTRAP_SERVERS")
+        or os.getenv("KAFKA_BOOTSTRAP_SERVERS_LOCAL")
+        or "localhost:29092"
+    )
+    topic = (
+        os.getenv("KAFKA_TOPIC_CLEANED")
+        or "crashes.cleaned"
+    )
     starting_offsets = os.getenv("KAFKA_STARTING_OFFSETS", "earliest")
+    max_offsets_per_trigger = os.getenv("SPARK_MAX_OFFSETS_PER_TRIGGER", "5000")
     checkpoint_dir = os.getenv(
         "SPARK_CHECKPOINT_DIR",
-        os.path.join(os.path.dirname(__file__), "..", "checkpoints", "crashes_stream"),
+        str(Path(__file__).resolve().parents[1] / "checkpoints" / "crashes_stream"),
     )
     trigger_interval = os.getenv("SPARK_TRIGGER_INTERVAL", "5 seconds")
 
     logger.info(
-        "Starting Spark consumer | brokers=%s | topic=%s | checkpoint=%s",
+        "Starting Spark consumer | brokers=%s | topic=%s | maxOffsetsPerTrigger=%s | checkpoint=%s",
         bootstrap_servers,
         topic,
+        max_offsets_per_trigger,
         checkpoint_dir,
     )
 
@@ -91,6 +140,7 @@ def main() -> None:
         .option("kafka.bootstrap.servers", bootstrap_servers)
         .option("subscribe", topic)
         .option("startingOffsets", starting_offsets)
+        .option("maxOffsetsPerTrigger", max_offsets_per_trigger)
         .option("failOnDataLoss", "false")
         .load()
     )

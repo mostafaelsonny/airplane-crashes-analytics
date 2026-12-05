@@ -100,6 +100,31 @@ def test_parse_kafka_events_filters_invalid_records(spark):
     assert row.fatal_injuries == 0
 
 
+def test_parse_kafka_events_guards_coordinates_and_lengths(spark):
+    record = {
+        "event_id": "E" * 70,
+        "event_date": "2024-03-15",
+        "event_time": "1" * 30,
+        "country": "C" * 120,
+        "latitude": 95.5,
+        "longitude": -185.0,
+        "aircraft_make": "M" * 180,
+        "aircraft_model": "D" * 180,
+        "injury_severity": "S" * 70,
+    }
+    raw_df = spark.createDataFrame([(json.dumps(record).encode("utf-8"),)], ["value"])
+    row = parse_kafka_events(raw_df).collect()[0]
+
+    assert row.latitude is None
+    assert row.longitude is None
+    assert len(row.event_id) == 50
+    assert len(row.event_time) == 20
+    assert len(row.country) == 100
+    assert len(row.aircraft_make) == 150
+    assert len(row.aircraft_model) == 150
+    assert len(row.injury_severity) == 50
+
+
 def test_row_to_tuple_normalizes_negative_and_null_injuries(spark):
     sample = spark.createDataFrame(
         [

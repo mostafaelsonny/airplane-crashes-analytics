@@ -13,20 +13,17 @@
 | PostgreSQL Driver | `psycopg2-binary >= 2.9.6` | للكتابة عبر `foreachBatch` |
 
 ### بيئة التشغيل (Windows vs Docker)
-* على **Windows محلياً**:
-  * يتم ضبط `PYSPARK_PYTHON` و`PYSPARK_DRIVER_PYTHON` إلى `sys.executable` لتفادي أخطاء اختلاف مسار Python في الـ Workers.
-  * يلزم توفير `winutils.exe` و`hadoop.dll` داخل `D:\hadoop\bin` (وضبط `HADOOP_HOME=D:\hadoop`) لتجنب أخطاء `Shell.getWinUtilsPath` أثناء تحميل الحزم أو كتابة الـ Checkpoints.
-  * عند تحميل حزم Maven لأول مرة عبر Ivy، يُضبط `JAVA_TOOL_OPTIONS="-Djavax.net.ssl.trustStoreType=WINDOWS-ROOT"` لضمان قبول شهادات SSL عبر مخزن شهادات Windows.
-  * الاتصال بـ Kafka يكون على `localhost:29092` (المنفذ الخارجي في `docker-compose.yml`).
-* داخل **Docker Network**: الاتصال بـ Kafka يكون على `kafka:9092` وPostgreSQL على `postgres:5432` عبر متغيرات البيئة (`KAFKA_BOOTSTRAP_SERVERS`, `POSTGRES_HOST`).
+* على **Windows محلياً**: يتم ضبط `PYSPARK_PYTHON` و`PYSPARK_DRIVER_PYTHON` إلى `sys.executable`، مع ضبط `HADOOP_HOME` (ووجود `winutils.exe` و`hadoop.dll` داخل `%HADOOP_HOME%\bin`) لتشغيل Checkpointing دون أخطاء. الاتصال بـ Kafka يكون عبر `localhost:29092` (المنفذ الخارجي في `docker-compose.yml`).
+* داخل **Docker Network**: الاتصال بـ Kafka يكون عبر `kafka:9092` وPostgreSQL عبر `postgres:5432`.
+* **تحميل متغيرات البيئة (`.env`)**: يتم تحميل `.env` من جذر المشروع ومن `infrastructure/.env` بالترتيب الموحد، مع دعم `KAFKA_BOOTSTRAP_SERVERS` أو `KAFKA_BOOTSTRAP_SERVERS_LOCAL`.
 
 ---
 
 ## 2. استهلاك كافكا وتطبيق الـ Schema (`spark/src/schema.py` & `spark_consumer.py`)
-1. قراءة الـ Stream من Topic **`crashes.cleaned`** بصيغة Kafka (`readStream.format("kafka")`).
+1. قراءة الـ Stream من Topic **`crashes.cleaned`** بصيغة Kafka (`readStream.format("kafka")`) مع ضبط `maxOffsetsPerTrigger` (افتراضياً `5000`) لحماية ذاكرة الـ Driver عند تراكم الرسائل.
 2. تحويل `value` من `BINARY` إلى `STRING` ثم فك الـ JSON باستخدام `from_json(col("json_str"), ACCIDENT_SCHEMA)`.
 3. مطابقة الـ `StructType` مع العقد الموحد (`docs/data/data_contract.md`) وجدول `accidents` في `database/init/001_create_tables.sql`.
-4. التحقق من الحقول الإلزامية (`event_id`, `event_date` بصيغة `yyyy-MM-dd`, `country`) وعمل `trim` للنصوص قبل التمرير لقاعدة البيانات.
+4. التحقق من الحقول الإلزامية (`event_id`, `event_date` بصيغة `yyyy-MM-dd`, `country`)، وحماية نطاق الإحداثيات (`latitude` بين `-90` و`90`، `longitude` بين `-180` و`180`، وتحويل ما خارج النطاق إلى `NULL`)، وقص الحقول النصية لتطابق حدود `VARCHAR` في PostgreSQL.
 
 ---
 
