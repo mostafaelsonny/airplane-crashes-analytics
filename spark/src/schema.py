@@ -28,3 +28,12 @@ ACCIDENT_SCHEMA = StructType(
 )
 
 REQUIRED_FIELDS = ("event_id", "event_date", "country")
+
+STRING_LENGTH_LIMITS = {
+    "event_id": 50,
+    "event_time": 20,
+    "country": 100,
+    "aircraft_make": 150,
+    "aircraft_model": 150,
+    "injury_severity": 50,
+}

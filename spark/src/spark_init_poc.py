@@ -3,27 +3,27 @@
 import argparse
 import json
 import os
-import sys
 import tempfile
 
-# Ensure PySpark workers use the active Python interpreter and Windows Hadoop utils
-os.environ.setdefault("PYSPARK_PYTHON", sys.executable)
-os.environ.setdefault("PYSPARK_DRIVER_PYTHON", sys.executable)
-if os.path.exists(r"D:\hadoop\bin\winutils.exe"):
-    os.environ.setdefault("HADOOP_HOME", r"D:\hadoop")
-    os.environ["PATH"] = r"D:\hadoop\bin;" + os.environ.get("PATH", "")
+from pyspark.sql import SparkSession
+from pyspark.sql.functions import col, from_json
 
-if sys.platform == "win32" and "JAVA_TOOL_OPTIONS" not in os.environ:
-    os.environ["JAVA_TOOL_OPTIONS"] = "-Djavax.net.ssl.trustStoreType=WINDOWS-ROOT"
+try:
+    from env_config import (
+        configure_windows_spark_env,
+        get_kafka_bootstrap_servers,
+        load_project_env,
+    )
+    from schema import ACCIDENT_SCHEMA
+except ImportError:
+    from spark.src.env_config import (
+        configure_windows_spark_env,
+        get_kafka_bootstrap_servers,
+        load_project_env,
+    )
+    from spark.src.schema import ACCIDENT_SCHEMA
 
-from pyspark.sql import SparkSession  # noqa: E402
-from pyspark.sql.functions import col, from_json  # noqa: E402
-
-SPARK_SRC = os.path.dirname(os.path.abspath(__file__))
-if SPARK_SRC not in sys.path:
-    sys.path.insert(0, SPARK_SRC)
-
-from schema import ACCIDENT_SCHEMA  # noqa: E402
+configure_windows_spark_env()
 
 SPARK_KAFKA_PACKAGE = "org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.0"
 
@@ -34,7 +34,7 @@ def build_spark_session() -> SparkSession:
         SparkSession.builder.appName("AirplaneCrashes-SparkPoC")
         .config("spark.jars.packages", SPARK_KAFKA_PACKAGE)
         .config("spark.sql.streaming.forceDeleteTempCheckpointLocation", "true")
-        .master("local[*]")
+        .master(os.getenv("SPARK_MASTER", "local[*]"))
         .getOrCreate()
     )
 
@@ -65,12 +65,10 @@ def run_dataframe_and_json_checks(spark: SparkSession) -> None:
         "minor_injuries": 2,
     }
 
-    # Test 2a: spark.read.json from an in-memory JSON string RDD
     json_rdd = spark.sparkContext.parallelize([json.dumps(sample_event)])
     raw_json_df = spark.read.schema(ACCIDENT_SCHEMA).json(json_rdd)
     raw_json_df.show(truncate=False)
 
-    # Test 2b: from_json (same pattern used for Kafka string payloads)
     payload_df = spark.createDataFrame([(json.dumps(sample_event),)], ["value"])
     parsed_df = payload_df.select(
         from_json(col("value"), ACCIDENT_SCHEMA).alias("data")
@@ -134,6 +132,8 @@ def run_kafka_streaming_check(
 
 def main() -> None:
     """Run Spark PoC checks for S1-04."""
+    load_project_env()
+
     parser = argparse.ArgumentParser(description="AirplaneCrashes Spark S1-04 PoC")
     parser.add_argument(
         "--kafka",
@@ -142,8 +142,8 @@ def main() -> None:
     )
     parser.add_argument(
         "--brokers",
-        default=os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:29092"),
-        help="Kafka bootstrap servers (default: localhost:29092).",
+        default=get_kafka_bootstrap_servers(),
+        help="Kafka bootstrap servers (default resolved from .env or localhost:29092).",
     )
     parser.add_argument(
         "--topic",
