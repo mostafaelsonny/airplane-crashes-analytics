@@ -5,7 +5,7 @@
 ---
 
 ## 🎯 دور المكون
-استهلاك الرسائل المعالجة من كافكا (`crashes.cleaned`) عبر Spark Structured Streaming، وتطبيق الـ Schema المعتمدة (`docs/data/data_contract.md`)، ثم تمرير الـ Micro-batches لحفظها في PostgreSQL (`accidents`) عبر دالة `foreachBatch` بنمط Idempotent.
+استهلاك الرسائل المعالجة من كافكا (`crashes.cleaned`) عبر Spark Structured Streaming، وتطبيق الـ Schema المعتمدة (`docs/data/data_contract.md`)، وتوجيه أي رسالة غير صالحة تصل إلى Spark إلى `crashes.dlq`. تمر الرسائل الصالحة فقط إلى PostgreSQL (`accidents`) عبر دالة `foreachBatch` بنمط Idempotent.
 
 ---
 
@@ -66,4 +66,6 @@ python src/spark_consumer.py
 | `POSTGRES_USER` | `postgres` |
 | `POSTGRES_PASSWORD` | `postgres` |
 | `SPARK_CHECKPOINT_DIR` | `spark/checkpoints/crashes_stream` |
+| `SPARK_DLQ_CHECKPOINT_DIR` | قيمة `SPARK_CHECKPOINT_DIR` مع اللاحقة `_dlq` |
+| `KAFKA_TOPIC_DLQ` | `crashes.dlq` |
 | `SPARK_TRIGGER_INTERVAL` | `5 seconds` |

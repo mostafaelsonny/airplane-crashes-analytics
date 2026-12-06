@@ -6,7 +6,18 @@ import sys
 
 from dotenv import load_dotenv
 from pyspark.sql import DataFrame, SparkSession
-from pyspark.sql.functions import col, from_json, to_date, trim
+from pyspark.sql.functions import (
+    coalesce,
+    col,
+    from_json,
+    length,
+    lit,
+    struct,
+    to_date,
+    to_json,
+    trim,
+    when,
+)
 
 from postgres_writer import write_to_postgres
 from schema import ACCIDENT_SCHEMA
@@ -40,27 +51,84 @@ def create_spark_session(app_name: str = "AirplaneCrashes-Streaming") -> SparkSe
     )
 
 
-def parse_kafka_events(raw_df: DataFrame) -> DataFrame:
-    """Decode Kafka binary JSON payloads and filter invalid/incomplete records."""
+def split_kafka_events(raw_df: DataFrame) -> tuple[DataFrame, DataFrame]:
+    """Return valid events and JSON DLQ records for invalid contract data."""
     parsed = (
         raw_df.selectExpr("CAST(value AS STRING) AS json_str")
-        .select(from_json(col("json_str"), ACCIDENT_SCHEMA).alias("data"))
-        .select("data.*")
+        .select("json_str", from_json(col("json_str"), ACCIDENT_SCHEMA).alias("data"))
+        .select("json_str", "data.*")
     )
 
-    return (
-        parsed.filter(
-            col("event_id").isNotNull()
-            & (trim(col("event_id")) != "")
-            & col("event_date").isNotNull()
-            & to_date(col("event_date"), "yyyy-MM-dd").isNotNull()
-            & col("country").isNotNull()
-            & (trim(col("country")) != "")
-        )
-        .withColumn("event_id", trim(col("event_id")))
+    normalized = (
+        parsed.withColumn("event_id", trim(col("event_id")))
+        .withColumn("event_time", trim(col("event_time")))
         .withColumn("country", trim(col("country")))
         .withColumn("aircraft_make", trim(col("aircraft_make")))
+        .withColumn("aircraft_model", trim(col("aircraft_model")))
+        .withColumn("injury_severity", trim(col("injury_severity")))
     )
+
+    valid_condition = coalesce(
+        col("event_id").isNotNull()
+        & (col("event_id") != "")
+        & (length(col("event_id")) <= 50)
+        & col("event_date").isNotNull()
+        & to_date(col("event_date"), "yyyy-MM-dd").isNotNull()
+        & col("country").isNotNull()
+        & (col("country") != "")
+        & (length(col("country")) <= 100)
+        & (col("event_time").isNull() | (length(col("event_time")) <= 20))
+        & (col("latitude").isNull() | col("latitude").between(-90.0, 90.0))
+        & (col("longitude").isNull() | col("longitude").between(-180.0, 180.0))
+        & (col("aircraft_make").isNull() | (length(col("aircraft_make")) <= 150))
+        & (col("aircraft_model").isNull() | (length(col("aircraft_model")) <= 150))
+        & (col("injury_severity").isNull() | (length(col("injury_severity")) <= 50)),
+        lit(False),
+    )
+
+    reason = (
+        when(col("event_id").isNull() | (col("event_id") == ""), "missing event_id")
+        .when(length(col("event_id")) > 50, "event_id exceeds 50 characters")
+        .when(
+            col("event_date").isNull()
+            | to_date(col("event_date"), "yyyy-MM-dd").isNull(),
+            "event_date is missing or invalid",
+        )
+        .when(col("country").isNull() | (col("country") == ""), "missing country")
+        .when(length(col("country")) > 100, "country exceeds 100 characters")
+        .when(
+            col("latitude").isNotNull()
+            & ~col("latitude").between(-90.0, 90.0),
+            "latitude is outside [-90, 90]",
+        )
+        .when(
+            col("longitude").isNotNull()
+            & ~col("longitude").between(-180.0, 180.0),
+            "longitude is outside [-180, 180]",
+        )
+        .when(length(col("event_time")) > 20, "event_time exceeds 20 characters")
+        .when(length(col("aircraft_make")) > 150, "aircraft_make exceeds 150 characters")
+        .when(length(col("aircraft_model")) > 150, "aircraft_model exceeds 150 characters")
+        .when(length(col("injury_severity")) > 50, "injury_severity exceeds 50 characters")
+        .otherwise("event failed contract validation")
+    )
+
+    valid_events = normalized.filter(valid_condition).drop("json_str")
+    invalid_events = normalized.filter(~valid_condition).select(
+        to_json(
+            struct(
+                col("json_str").alias("raw_payload"),
+                reason.alias("reason"),
+            )
+        ).alias("value")
+    )
+    return valid_events, invalid_events
+
+
+def parse_kafka_events(raw_df: DataFrame) -> DataFrame:
+    """Decode and validate events, returning only rows safe for PostgreSQL."""
+    valid_events, _ = split_kafka_events(raw_df)
+    return valid_events
 
 
 def main() -> None:
@@ -95,22 +163,39 @@ def main() -> None:
         .load()
     )
 
-    cleaned_df = parse_kafka_events(kafka_stream)
-
-    query = (
-        cleaned_df.writeStream.outputMode("append")
-        .foreachBatch(write_to_postgres)
-        .option("checkpointLocation", os.path.abspath(checkpoint_dir))
-        .trigger(processingTime=trigger_interval)
-        .start()
+    cleaned_df, invalid_df = split_kafka_events(kafka_stream)
+    dlq_topic = os.getenv("KAFKA_TOPIC_DLQ", "crashes.dlq")
+    dlq_checkpoint_dir = os.getenv(
+        "SPARK_DLQ_CHECKPOINT_DIR", checkpoint_dir + "_dlq"
     )
 
+    query = None
+    dlq_query = None
+
     try:
-        query.awaitTermination()
+        dlq_query = (
+            invalid_df.writeStream.format("kafka")
+            .outputMode("append")
+            .option("kafka.bootstrap.servers", bootstrap_servers)
+            .option("topic", dlq_topic)
+            .option("checkpointLocation", os.path.abspath(dlq_checkpoint_dir))
+            .start()
+        )
+        query = (
+            cleaned_df.writeStream.outputMode("append")
+            .foreachBatch(write_to_postgres)
+            .option("checkpointLocation", os.path.abspath(checkpoint_dir))
+            .trigger(processingTime=trigger_interval)
+            .start()
+        )
+        spark.streams.awaitAnyTermination()
     except KeyboardInterrupt:
         logger.info("Stopping Spark streaming query gracefully...")
-        query.stop()
     finally:
+        if query is not None:
+            query.stop()
+        if dlq_query is not None:
+            dlq_query.stop()
         spark.stop()
 
 

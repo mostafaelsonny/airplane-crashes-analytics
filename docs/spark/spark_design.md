@@ -26,7 +26,8 @@
 1. قراءة الـ Stream من Topic **`crashes.cleaned`** بصيغة Kafka (`readStream.format("kafka")`).
 2. تحويل `value` من `BINARY` إلى `STRING` ثم فك الـ JSON باستخدام `from_json(col("json_str"), ACCIDENT_SCHEMA)`.
 3. مطابقة الـ `StructType` مع العقد الموحد (`docs/data/data_contract.md`) وجدول `accidents` في `database/init/001_create_tables.sql`.
-4. التحقق من الحقول الإلزامية (`event_id`, `event_date` بصيغة `yyyy-MM-dd`, `country`) وعمل `trim` للنصوص قبل التمرير لقاعدة البيانات.
+4. التحقق من الحقول الإلزامية وصيغة التاريخ وحدود أطوال النصوص ونطاق الإحداثيات، مع عمل `trim` للنصوص.
+5. تمرير السجلات المطابقة فقط إلى PostgreSQL؛ وترميز السجلات غير الصالحة مع الحمولة الأصلية وسبب الرفض إلى `crashes.dlq` باستخدام checkpoint مستقل. هذا فحص دفاعي أخير بعد تحقق NiFi.
 
 ---
 
@@ -41,3 +42,4 @@
 ## 4. استراتيجية الـ Micro-batching والـ Checkpointing
 * **Trigger Interval**: مضبوط افتراضياً على `5 seconds` (قابل للتغيير عبر `SPARK_TRIGGER_INTERVAL`).
 * **Checkpointing**: حفظ حالة الـ Offsets في مسار دائم (`SPARK_CHECKPOINT_DIR`، افتراضياً `spark/checkpoints/crashes_stream`) لضمان استكمال القراءة من آخر Offset بعد إعادة التشغيل بدون فقدان بيانات أو إعادة معالجة من البداية.
+* **DLQ Checkpointing**: حفظ تقدم رسائل DLQ في `SPARK_DLQ_CHECKPOINT_DIR` (الافتراضي مسار الكتابة مع اللاحقة `_dlq`) حتى لا يتعارض مع checkpoint كتابة PostgreSQL.

@@ -18,7 +18,7 @@ os.environ.setdefault("PYSPARK_DRIVER_PYTHON", sys.executable)
 
 from postgres_writer import row_to_tuple, write_to_postgres  # noqa: E402
 from schema import ACCIDENT_SCHEMA, REQUIRED_FIELDS  # noqa: E402
-from spark_consumer import parse_kafka_events  # noqa: E402
+from spark_consumer import parse_kafka_events, split_kafka_events  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -98,6 +98,41 @@ def test_parse_kafka_events_filters_invalid_records(spark):
     assert row.country == "United States"
     assert row.aircraft_make == "Boeing"
     assert row.fatal_injuries == 0
+
+
+def test_split_kafka_events_routes_invalid_contract_rows_to_dlq(spark):
+    base = {
+        "event_date": "2024-03-15",
+        "country": "Egypt",
+        "latitude": 30.0,
+        "longitude": 31.0,
+    }
+    invalid_records = [
+        {**base, "event_id": "BAD-LAT", "latitude": 91.0},
+        {**base, "event_id": "BAD-LON", "longitude": -181.0},
+        {**base, "event_id": "BAD-MODEL", "aircraft_model": "M" * 151},
+        {**base, "event_id": "BAD-COUNTRY", "country": None},
+        {**base, "event_id": "I" * 51},
+        {**base, "event_id": "BAD-COUNTRY-LENGTH", "country": "C" * 101},
+    ]
+    valid_record = {**base, "event_id": "VALID-1"}
+    raw_df = spark.createDataFrame(
+        [(json.dumps(record).encode("utf-8"),) for record in [valid_record, *invalid_records]],
+        ["value"],
+    )
+
+    valid_df, dlq_df = split_kafka_events(raw_df)
+
+    assert [row.event_id for row in valid_df.collect()] == ["VALID-1"]
+    dlq_records = [json.loads(row.value) for row in dlq_df.collect()]
+    assert len(dlq_records) == len(invalid_records)
+    reasons = {record["reason"] for record in dlq_records}
+    assert "latitude is outside [-90, 90]" in reasons
+    assert "longitude is outside [-180, 180]" in reasons
+    assert "aircraft_model exceeds 150 characters" in reasons
+    assert "missing country" in reasons
+    assert "event_id exceeds 50 characters" in reasons
+    assert "country exceeds 100 characters" in reasons
 
 
 def test_row_to_tuple_normalizes_negative_and_null_injuries(spark):
