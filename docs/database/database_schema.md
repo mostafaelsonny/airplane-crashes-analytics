@@ -15,16 +15,16 @@
 
 | العمود | نوع PostgreSQL | Null؟ / القيمة الافتراضية | القيود والغرض |
 |---|---|---|---|
-| `event_id` | `VARCHAR(50)` | لا | المفتاح الأساسي؛ معرّف فريد للحادث ومفتاح الـ Upsert. |
+| `event_id` | `VARCHAR(50)` | لا | المفتاح الأساسي؛ معرّف فريد للحادث ومفتاح الـ Upsert؛ الحد الأقصى 50 حرفاً. |
 | `event_date` | `DATE` | لا | تاريخ وقوع الحادث. |
-| `event_time` | `VARCHAR(20)` | نعم | الوقت كنص بصيغة `HH:MM:SS` حسب عقد البيانات. |
-| `country` | `VARCHAR(100)` | لا | الدولة؛ يملأ الترحيل القيم القديمة الفارغة بـ `Unknown`. |
+| `event_time` | `VARCHAR(20)` | نعم | الوقت كنص بصيغة `HH:MM:SS` حسب عقد البيانات؛ الحد الأقصى 20 حرفاً. |
+| `country` | `VARCHAR(100)` | لا | الدولة؛ الحد الأقصى 100 حرف. يحذف الترحيل الصفوف القديمة التي تفتقد الدولة. |
 | `location` | `TEXT` | نعم | وصف الموقع أو المدينة. |
 | `latitude` | `DOUBLE PRECISION` | نعم | `chk_accidents_latitude`: بين -90 و90؛ تقبل `NULL`. |
 | `longitude` | `DOUBLE PRECISION` | نعم | `chk_accidents_longitude`: بين -180 و180؛ تقبل `NULL`. |
-| `aircraft_make` | `VARCHAR(150)` | نعم | الشركة المصنّعة. |
-| `aircraft_model` | `VARCHAR(150)` | نعم | طراز الطائرة. |
-| `injury_severity` | `VARCHAR(50)` | نعم | تصنيف شدة الحادث. |
+| `aircraft_make` | `VARCHAR(150)` | نعم | الشركة المصنّعة؛ الحد الأقصى 150 حرفاً. |
+| `aircraft_model` | `VARCHAR(150)` | نعم | طراز الطائرة؛ الحد الأقصى 150 حرفاً. |
+| `injury_severity` | `VARCHAR(50)` | نعم | تصنيف شدة الحادث؛ الحد الأقصى 50 حرفاً. |
 | `fatal_injuries` | `INTEGER` | نعم؛ الافتراضي `0` | `chk_accidents_fatal_injuries`: القيمة أكبر من أو تساوي صفر. |
 | `serious_injuries` | `INTEGER` | نعم؛ الافتراضي `0` | `chk_accidents_serious_injuries`: القيمة أكبر من أو تساوي صفر. |
 | `minor_injuries` | `INTEGER` | نعم؛ الافتراضي `0` | `chk_accidents_minor_injuries`: القيمة أكبر من أو تساوي صفر. |
@@ -45,27 +45,28 @@
 
 تحتوي `001_create_tables.sql` على المخطط الكامل للـ volumes الجديدة. أما
 `002_add_schema_constraints.sql` فيحدّث قاعدة بيانات موجودة داخل معاملة واحدة:
-يحوّل الإحداثيات القديمة خارج النطاق إلى `NULL`، ويستبدل `country IS NULL`
-بـ `Unknown`، ثم يضيف/يعيد تسمية القيود ويعتمدها ويطبق `country NOT NULL`.
-يمكن إعادة تشغيل الترحيل بأمان.
+يحوّل الإحداثيات القديمة خارج النطاق إلى `NULL`، ويحذف الصفوف القديمة التي
+تفتقد `country` لأنها تخالف العقد، ثم يضيف/يعيد تسمية القيود ويعتمدها ويطبق
+`country NOT NULL`. يمكن إعادة تشغيل الترحيل بأمان. يوجّه NiFi السجلات الجديدة
+ذات الحقول الإلزامية أو الأطوال أو الإحداثيات غير الصالحة إلى `crashes.dlq`
+دون اقتطاع النصوص؛ ويعيد Spark فحصها قبل الكتابة كحماية إضافية.
 
 ---
 
 ## 3. آلية الـ Idempotent Upsert
 
-يستخدم Spark `foreachBatch` المفتاح `event_id` لمنع تكرار الحوادث عند إعادة
+يستخدم كاتب Spark الحالي `psycopg2.extras.execute_values` داخل `foreachBatch`.
+يوسع `execute_values` عنصر `VALUES %s` بقالب صف `%s`، ويستخدم المفتاح `event_id` لمنع تكرار الحوادث عند إعادة
 معالجة الدفعة. عند وجود المفتاح مسبقاً، يتم تحديث بيانات الحادث و`updated_at`
-بدلاً من إنشاء صف جديد. تعالج `COALESCE` القيم الفارغة لأعداد الإصابات كصفر.
+بدلاً من إنشاء صف جديد. يطبّع `row_to_tuple` قيم الإصابات إلى صفر في Python قبل
+إرسالها إلى قاعدة البيانات.
 
 ```sql
 INSERT INTO accidents (
     event_id, event_date, event_time, country, location,
     latitude, longitude, aircraft_make, aircraft_model,
     injury_severity, fatal_injuries, serious_injuries, minor_injuries, updated_at
-) VALUES (
-    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-    COALESCE(?, 0), COALESCE(?, 0), COALESCE(?, 0), CURRENT_TIMESTAMP
-)
+) VALUES %s
 ON CONFLICT (event_id) DO UPDATE SET
     event_date = EXCLUDED.event_date,
     event_time = EXCLUDED.event_time,
@@ -76,16 +77,23 @@ ON CONFLICT (event_id) DO UPDATE SET
     aircraft_make = EXCLUDED.aircraft_make,
     aircraft_model = EXCLUDED.aircraft_model,
     injury_severity = EXCLUDED.injury_severity,
-    fatal_injuries = COALESCE(EXCLUDED.fatal_injuries, 0),
-    serious_injuries = COALESCE(EXCLUDED.serious_injuries, 0),
-    minor_injuries = COALESCE(EXCLUDED.minor_injuries, 0),
+    fatal_injuries = EXCLUDED.fatal_injuries,
+    serious_injuries = EXCLUDED.serious_injuries,
+    minor_injuries = EXCLUDED.minor_injuries,
     updated_at = CURRENT_TIMESTAMP;
 ```
 
-علامات `?` هي معاملات `PreparedStatement` في JDBC؛ استخدمها بدلاً من تركيب
-قيم الرسالة داخل SQL كنص.
+يعالج `row_to_tuple` قيم الإصابات في Python عبر `_non_negative_or_zero` قبل
+استدعاء `execute_values`؛ لا يستخدم استعلام psycopg2 دالة `COALESCE`. يمكن
+استخدام JDBC URL أدناه كبديل إذا انتقل كاتب Spark لاحقاً إلى JDBC، لكنه ليس
+مسار الكتابة الحالي.
 
-## 4. الاتصال من PySpark عبر JDBC
+## 4. الاتصال من Spark
+
+يتصل كاتب Spark الحالي بـ PostgreSQL باستخدام psycopg2 ومتغيرات البيئة
+`POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`,
+`POSTGRES_PASSWORD`. عناوين JDBC التالية بديل اختياري وليست طريقة الكتابة
+المستخدمة حالياً:
 
 ```text
 # من حاوية متصلة بشبكة Docker

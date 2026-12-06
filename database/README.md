@@ -40,23 +40,29 @@ If `POSTGRES_USER` or `POSTGRES_DB` differs from the defaults, replace `postgres
 or `airplane_crashes_db` with the values from `infrastructure/.env`.
 
 Migration `002_add_schema_constraints.sql` is transactional and safe to rerun.
-It cleans out-of-range coordinates to `NULL`, replaces missing countries with
-`Unknown`, adds or renames the coordinate constraints, validates them, and
-enforces `country NOT NULL`.
+It cleans out-of-range coordinates to `NULL`, deletes legacy rows with a missing
+country because they violate the required-field contract, adds or renames the
+coordinate constraints, validates them, and enforces `country NOT NULL`. New
+invalid events are routed to `crashes.dlq` before reaching PostgreSQL.
+
+From the repository root, apply the migration to the running Compose database:
+
+```sh
+make migrate
+```
 
 ## Idempotent Upsert Query
 
-The following query inserts new accident records or updates existing records using `event_id`:
+Spark currently writes through `psycopg2.extras.execute_values` in
+`spark/src/postgres_writer.py`. This is the SQL statement used by that writer;
+`execute_values` expands `VALUES %s` using its row template:
 
 ```sql
 INSERT INTO accidents (
     event_id, event_date, event_time, country, location,
     latitude, longitude, aircraft_make, aircraft_model,
     injury_severity, fatal_injuries, serious_injuries, minor_injuries, updated_at
-) VALUES (
-    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-    COALESCE(?, 0), COALESCE(?, 0), COALESCE(?, 0), CURRENT_TIMESTAMP
-)
+) VALUES %s
 ON CONFLICT (event_id) DO UPDATE SET
     event_date = EXCLUDED.event_date,
     event_time = EXCLUDED.event_time,
@@ -67,20 +73,23 @@ ON CONFLICT (event_id) DO UPDATE SET
     aircraft_make = EXCLUDED.aircraft_make,
     aircraft_model = EXCLUDED.aircraft_model,
     injury_severity = EXCLUDED.injury_severity,
-    fatal_injuries = COALESCE(EXCLUDED.fatal_injuries, 0),
-    serious_injuries = COALESCE(EXCLUDED.serious_injuries, 0),
-    minor_injuries = COALESCE(EXCLUDED.minor_injuries, 0),
+    fatal_injuries = EXCLUDED.fatal_injuries,
+    serious_injuries = EXCLUDED.serious_injuries,
+    minor_injuries = EXCLUDED.minor_injuries,
     updated_at = CURRENT_TIMESTAMP;
 ```
 
-The `?` markers are JDBC `PreparedStatement` parameters. The conflict target is
-the primary key `event_id`, so replaying a batch updates the existing row rather
-than creating a duplicate. Missing injury counts are stored as `0` on both
-inserts and updates.
+`row_to_tuple` normalizes missing or negative injury counts to `0` in Python
+with `_non_negative_or_zero` before calling `execute_values`; the SQL itself
+does not use `COALESCE`. The conflict target is the primary key `event_id`, so
+replaying a batch updates the existing row rather than creating a duplicate.
 
 ## PostgreSQL Connection Strings
 
-Connection settings are stored in `infrastructure/.env`. PySpark can use JDBC:
+Connection settings are stored in `infrastructure/.env`. The current Spark
+writer uses `psycopg2` with `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`,
+`POSTGRES_USER`, and `POSTGRES_PASSWORD`; it does not use JDBC. These JDBC URLs
+are an alternative for a Spark implementation that uses the JDBC data source:
 
 ```text
 # From a container on the Docker network
@@ -90,7 +99,7 @@ jdbc:postgresql://postgres:5432/airplane_crashes_db
 jdbc:postgresql://localhost:5432/airplane_crashes_db
 ```
 
-Set the JDBC `user` and `password` options from `POSTGRES_USER` and
+For the optional JDBC approach, set `user` and `password` from `POSTGRES_USER` and
 `POSTGRES_PASSWORD` in `infrastructure/.env`; never commit `.env` or put
 credentials in source code.
 

@@ -9,8 +9,9 @@ UPDATE accidents
 SET longitude = NULL
 WHERE longitude NOT BETWEEN -180 AND 180;
 
-UPDATE accidents
-SET country = 'Unknown'
+-- Rows with no country violate the required-field contract and should not be
+-- persisted. New events are routed to crashes.dlq by the upstream pipeline.
+DELETE FROM accidents
 WHERE country IS NULL;
 
 DO $$
