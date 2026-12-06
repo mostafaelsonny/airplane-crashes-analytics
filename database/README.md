@@ -51,6 +51,9 @@ From the repository root, apply the migration to the running Compose database:
 make migrate
 ```
 
+For non-default database or user names, pass Make variables, for example
+`make migrate POSTGRES_USER=airplane_app POSTGRES_DB=airplane_crashes_db`.
+
 ## Idempotent Upsert Query
 
 Spark currently writes through `psycopg2.extras.execute_values` in
@@ -79,6 +82,13 @@ ON CONFLICT (event_id) DO UPDATE SET
     updated_at = CURRENT_TIMESTAMP;
 ```
 
+The writer supplies the matching row template (13 parameters plus the timestamp):
+
+```python
+template = "(%s, %s::date, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)"
+execute_values(cur, UPSERT_ACCIDENTS_SQL, rows, template=template)
+```
+
 `row_to_tuple` normalizes missing or negative injury counts to `0` in Python
 with `_non_negative_or_zero` before calling `execute_values`; the SQL itself
 does not use `COALESCE`. The conflict target is the primary key `event_id`, so
@@ -105,45 +115,17 @@ credentials in source code.
 
 ## Testing & Evidence
 
-Executed against a disposable PostgreSQL 15 container (`postgres:15-alpine`).
-The migration was run twice against both a freshly initialized schema and
-legacy schemas; the legacy cases included invalid coordinates, a missing
-country, and PostgreSQL-generated coordinate constraint names.
+Verified against the healthy PostgreSQL 15 Compose container and temporary
+databases that were dropped after each test. The migration was applied twice
+to the project database and to legacy schemas with invalid coordinates, a
+missing country, and PostgreSQL-generated coordinate constraint names.
 
 ```text
-=== Apply 001_create_tables.sql to fresh database ===
-CREATE TABLE
-COMMENT
-COMMENT
-CREATE INDEX
-CREATE INDEX
-CREATE INDEX
-
-=== Apply migration twice to fresh schema ===
-BEGIN
-UPDATE 0
-UPDATE 0
-UPDATE 0
-DO
-ALTER TABLE
-ALTER TABLE
-ALTER TABLE
-COMMIT
-BEGIN
-UPDATE 0
-UPDATE 0
-UPDATE 0
-DO
-ALTER TABLE
-ALTER TABLE
-ALTER TABLE
-COMMIT
-
-=== Apply migration twice to legacy schema with invalid existing data ===
+=== Legacy schema with invalid coordinates and missing country; run twice ===
 BEGIN
 UPDATE 1
 UPDATE 1
-UPDATE 1
+DELETE 1
 DO
 ALTER TABLE
 ALTER TABLE
@@ -152,31 +134,37 @@ COMMIT
 BEGIN
 UPDATE 0
 UPDATE 0
-UPDATE 0
+DELETE 0
 DO
 ALTER TABLE
 ALTER TABLE
 ALTER TABLE
 COMMIT
-  event_id  | country | latitude | longitude
-------------+---------+----------+-----------
- LEGACY-001 | Unknown |          |
+   event_id   | country | latitude | longitude
+--------------+---------+----------+-----------
+ VALID-LEGACY | Egypt   |       30 |        31
 (1 row)
 
          conname         | convalidated
 -------------------------+--------------
- accidents_pkey          | t
  chk_accidents_latitude  | t
  chk_accidents_longitude | t
-(3 rows)
+(2 rows)
 
-CREATE DATABASE
-CREATE TABLE
-INSERT 0 1
+=== Legacy PostgreSQL-generated coordinate constraint names; run twice ===
 BEGIN
 UPDATE 0
 UPDATE 0
+DELETE 0
+DO
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+COMMIT
+BEGIN
 UPDATE 0
+UPDATE 0
+DELETE 0
 DO
 ALTER TABLE
 ALTER TABLE
@@ -189,7 +177,7 @@ COMMIT
  chk_accidents_longitude | t
 (3 rows)
 
-=== Test idempotent upsert with changed values and NULL injury counts ===
+=== Replay upsert with changed values and Python-normalized injury counts ===
 INSERT 0 1
  pg_sleep
 ----------
@@ -204,8 +192,9 @@ INSERT 0 1
 
 The generated-name legacy case confirmed that `accidents_latitude_check` and
 `accidents_longitude_check` were renamed to the canonical `chk_accidents_*`
-names, with each constraint reported as validated. The upsert replay kept one
-row for `UPSERT-TEST-001`, changed its country, advanced `updated_at`, and stored
-NULL injury counts as zero.
+names, with each constraint reported as validated. The legacy row with a NULL
+country was removed, while its invalid coordinates were cleaned before
+validation. The upsert replay kept one row, changed its country, advanced
+`updated_at`, and stored the Python-normalized injury values (`0`, `0`, `4`).
 
 Never commit `.env` or share database passwords.
