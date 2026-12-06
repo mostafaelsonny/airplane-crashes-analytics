@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mostafaelsonny/airplane-crashes-analytics/blob/develop/docs/data/data_contract.schema.json",
+  "title": "Airplane crash event",
+  "description": "Canonical event published to crashes.raw and crashes.cleaned.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["event_id", "event_date", "country"],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 50,
+      "pattern": "\\S",
+      "description": "Stable event identifier; primary key in PostgreSQL."
+    },
+    "event_date": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "event_time": {
+      "type": ["string", "null"],
+      "maxLength": 20,
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$"
+    },
+    "country": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "\\S",
+      "description": "Canonical English country name; never use Unknown for missing source values."
+    },
+    "location": {"type": ["string", "null"]},
+    "latitude": {
+      "type": ["number", "null"],
+      "minimum": -90,
+      "maximum": 90
+    },
+    "longitude": {
+      "type": ["number", "null"],
+      "minimum": -180,
+      "maximum": 180
+    },
+    "aircraft_make": {"type": ["string", "null"], "maxLength": 150},
+    "aircraft_model": {"type": ["string", "null"], "maxLength": 150},
+    "injury_severity": {
+      "type": ["string", "null"],
+      "enum": ["Fatal", "Non-Fatal", "Incident", null]
+    },
+    "fatal_injuries": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "Null is normalized to zero before PostgreSQL persistence."
+    },
+    "serious_injuries": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "Null is normalized to zero before PostgreSQL persistence."
+    },
+    "minor_injuries": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "Null is normalized to zero before PostgreSQL persistence."
+    }
+  }
+}

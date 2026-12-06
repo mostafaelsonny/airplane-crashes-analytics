@@ -1,0 +1,15 @@
+{
+  "event_id": "20261029204086",
+  "event_date": "2026-10-28",
+  "event_time": "15:46:00",
+  "country": "United States",
+  "location": "Englewood",
+  "latitude": null,
+  "longitude": null,
+  "aircraft_make": "CESSNA",
+  "aircraft_model": "170B",
+  "injury_severity": null,
+  "fatal_injuries": 0,
+  "serious_injuries": 0,
+  "minor_injuries": 0
+}
