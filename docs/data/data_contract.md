@@ -34,16 +34,16 @@
 
 | الحقل (Field) | النوع (Data Type) | إلزامي؟ | القيود والقواعد (Validation Rules) |
 |---|---|---|---|
-| `event_id` | `String` | **نعم (PK)** | المعرف الفريد للحادث. لا يقبل فارغاً أو Null. |
+| `event_id` | `String` | **نعم (PK)** | المعرف الفريد للحادث. لا يقبل فارغاً أو Null؛ الحد الأقصى 50 حرفاً. |
 | `event_date` | `String (Date)` | **نعم** | صيغة ISO 8601: `YYYY-MM-DD`. |
-| `event_time` | `String (Time)` | لا | صيغة `HH:MM:SS` (يقبل Null إذا لم يتوفر). |
+| `event_time` | `String (Time)` | لا | صيغة `HH:MM:SS` (يقبل Null إذا لم يتوفر)؛ الحد الأقصى 20 حرفاً. |
 | `country` | `String` | **نعم** | اسم الدولة (الحد الأقصى 100 حرف). |
 | `location` | `String` | لا | نص وصفي لمكان الحادث أو المدينة. |
 | `latitude` | `Float / Double` | لا | قيمة بين `-90.0` و `90.0` (يقبل Null). |
 | `longitude` | `Float / Double` | لا | قيمة بين `-180.0` و `180.0` (يقبل Null). |
-| `aircraft_make` | `String` | لا | الشركة المصنعة للطائرة (Trim للمسافات الزائدة). |
-| `aircraft_model` | `String` | لا | طراز الطائرة. |
-| `injury_severity`| `String` | لا | تصنيف الخطورة: `Fatal`, `Non-Fatal`, `Incident`. |
+| `aircraft_make` | `String` | لا | الشركة المصنعة للطائرة (Trim للمسافات الزائدة)؛ الحد الأقصى 150 حرفاً. |
+| `aircraft_model` | `String` | لا | طراز الطائرة؛ الحد الأقصى 150 حرفاً. |
+| `injury_severity`| `String` | لا | تصنيف الخطورة: `Fatal`, `Non-Fatal`, `Incident`؛ الحد الأقصى 50 حرفاً. |
 | `fatal_injuries` | `Integer` | لا | عدد الوفيات `>= 0`. القيمة الافتراضية `0`. |
 | `serious_injuries`| `Integer` | لا | الإصابات البليغة `>= 0`. القيمة الافتراضية `0`. |
 | `minor_injuries` | `Integer` | لا | الإصابات الطفيفة `>= 0`. القيمة الافتراضية `0`. |
@@ -54,3 +54,9 @@
 إذا افتقر السجل لأي من الحقول الإلزامية (`event_id` أو `event_date` أو `country`) أو كان الـ JSON تالفاً:
 1. يقوم Apache NiFi فوراً بتوجيهه إلى Topic: `crashes.dlq`.
 2. يُمنع منعاً باتاً تمريره إلى `crashes.cleaned` لحماية محرك Spark وقاعدة البيانات من التوقف.
+
+وتُعامل الإحداثيات خارج النطاق والقيم النصية الأطول من الحدود أعلاه كسجلات غير صالحة:
+يوجهها NiFi إلى `crashes.dlq` ولا يقتطع النصوص. يعيد Spark التحقق من هذه القواعد
+كطبقة حماية ثانية؛ أي سجل غير صالح وصل إلى `crashes.cleaned` يُوجّه من Spark إلى
+`crashes.dlq` بدلاً من تمريره إلى كاتب PostgreSQL. لا تعتبر قيمة `country` مفقودة
+قيمة `Unknown` صالحة.

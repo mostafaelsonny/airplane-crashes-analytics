@@ -1,4 +1,7 @@
-.PHONY: help up down ps logs test producer spark psql clean
+.PHONY: help up down ps logs test producer spark psql migrate clean
+
+POSTGRES_USER ?= postgres
+POSTGRES_DB ?= airplane_crashes_db
 
 help:
 	@echo "Available commands:"
@@ -8,6 +11,7 @@ help:
 	@echo "  make logs        - Follow docker logs"
 	@echo "  make test        - Run test suite"
 	@echo "  make psql        - Open psql shell inside postgres container"
+	@echo "  make migrate     - Apply PostgreSQL schema migration 002"
 	@echo "  make producer    - Run Python historical data producer"
 	@echo "  make spark       - Run Spark structured streaming consumer"
 	@echo "  make clean       - Remove python cache and temp files"
@@ -29,6 +33,9 @@ test:
 
 psql:
 	docker exec -it postgres psql -U postgres -d airplane_crashes_db
+
+migrate:
+	docker exec -i postgres psql -v ON_ERROR_STOP=1 -U $(POSTGRES_USER) -d $(POSTGRES_DB) < database/migrations/002_add_schema_constraints.sql
 
 producer:
 	python producer/src/producer.py
