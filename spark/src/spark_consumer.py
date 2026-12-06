@@ -20,6 +20,7 @@ from pyspark.sql.functions import (
     trim,
     when,
 )
+from pyspark.sql.types import StringType, StructField, StructType
 
 try:
     from env_config import (
@@ -62,6 +63,9 @@ TRIMMED_STRING_COLUMNS = (
     "injury_severity",
 )
 ISO_DATE_REGEX = r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+PARSE_SCHEMA = StructType(
+    [*ACCIDENT_SCHEMA.fields, StructField("_corrupt_record", StringType(), True)]
+)
 
 
 def create_spark_session(app_name: str = "AirplaneCrashes-Streaming") -> SparkSession:
@@ -92,7 +96,8 @@ def _build_valid_condition() -> Column:
     all_length_checks = reduce(operator.and_, length_checks)
 
     return coalesce(
-        ~col("_malformed_json")
+        col("_corrupt_record").isNull()
+        & col("json_str").isNotNull()
         & col("event_id").isNotNull()
         & (col("event_id") != "")
         & col("event_date").isNotNull()
@@ -110,7 +115,10 @@ def _build_valid_condition() -> Column:
 def _build_rejection_reason() -> Column:
     """Return a diagnostic rejection reason column for DLQ routing."""
     reason = (
-        when(col("_malformed_json"), "malformed JSON payload")
+        when(
+            col("_corrupt_record").isNotNull() | col("json_str").isNull(),
+            "malformed JSON payload",
+        )
         .when(col("event_id").isNull() | (col("event_id") == ""), "missing event_id")
         .when(
             col("event_date").isNull()
@@ -140,19 +148,25 @@ def split_kafka_events(raw_df: DataFrame) -> Tuple[DataFrame, DataFrame]:
     """Split Kafka messages into contract-valid events and JSON DLQ payloads."""
     parsed = (
         raw_df.selectExpr("CAST(value AS STRING) AS json_str")
-        .withColumn("_parsed", from_json(col("json_str"), ACCIDENT_SCHEMA))
         .select(
             "json_str",
-            col("_parsed").isNull().alias("_malformed_json"),
-            "_parsed.*",
+            from_json(
+                col("json_str"),
+                PARSE_SCHEMA,
+                {
+                    "mode": "PERMISSIVE",
+                    "columnNameOfCorruptRecord": "_corrupt_record",
+                },
+            ).alias("_parsed"),
         )
+        .select("json_str", "_parsed.*")
     )
 
     normalized = _normalize_string_columns(parsed)
     valid_condition = _build_valid_condition()
     reason = _build_rejection_reason()
 
-    valid_events = normalized.filter(valid_condition).drop("json_str", "_malformed_json")
+    valid_events = normalized.filter(valid_condition).drop("json_str", "_corrupt_record")
     invalid_events = normalized.filter(~valid_condition).select(
         to_json(
             struct(
