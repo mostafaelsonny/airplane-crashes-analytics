@@ -10,6 +10,20 @@ jobs:
   validate:
     name: Code Quality & Scaffold Validation
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_DB: airplane_crashes_db
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d airplane_crashes_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
 
     steps:
       - name: Checkout code
@@ -45,6 +59,46 @@ jobs:
           test -f docs/data/data_contract.md || { echo "Missing docs/data/data_contract.md"; exit 1; }
           test -f infrastructure/docker-compose.yml || { echo "Missing infrastructure/docker-compose.yml"; exit 1; }
           test -f database/init/001_create_tables.sql || { echo "Missing database/init/001_create_tables.sql"; exit 1; }
+
+      - name: Apply PostgreSQL schema and migration twice
+        env:
+          POSTGRES_HOST: localhost
+          POSTGRES_PORT: 5432
+          POSTGRES_DB: airplane_crashes_db
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          import psycopg2
+
+          connection = psycopg2.connect(
+              host=os.environ["POSTGRES_HOST"],
+              port=os.environ["POSTGRES_PORT"],
+              dbname=os.environ["POSTGRES_DB"],
+              user=os.environ["POSTGRES_USER"],
+              password=os.environ["POSTGRES_PASSWORD"],
+          )
+          try:
+              with connection.cursor() as cursor:
+                  cursor.execute(Path("database/init/001_create_tables.sql").read_text())
+                  migration = Path("database/migrations/002_add_schema_constraints.sql").read_text()
+                  cursor.execute(migration)
+                  cursor.execute(migration)
+                  cursor.execute(
+                      """SELECT conname, convalidated FROM pg_constraint
+                         WHERE conrelid = 'accidents'::regclass
+                           AND conname IN ('chk_accidents_latitude', 'chk_accidents_longitude')
+                         ORDER BY conname"""
+                  )
+                  constraints = cursor.fetchall()
+                  assert constraints == [
+                      ("chk_accidents_latitude", True),
+                      ("chk_accidents_longitude", True),
+                  ], constraints
+          finally:
+              connection.close()
 
       - name: Run Pytest
         run: pytest --ignore=temp_solver -v
