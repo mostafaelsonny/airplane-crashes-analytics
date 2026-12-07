@@ -102,6 +102,7 @@ jobs:
                   ], constraints
           finally:
               connection.close()
+          PY
 
       - name: Test production Spark writer against PostgreSQL
         env:

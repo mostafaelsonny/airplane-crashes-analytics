@@ -1,13 +1,19 @@
 """Integration coverage for the production Spark writer against PostgreSQL."""
 
 import os
+import sys
 import time
 from contextlib import contextmanager
+from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
 import psycopg2
 import pytest
+
+# Make the repository packages importable when pytest is invoked from CI.
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(PROJECT_ROOT))
 
 from spark.src.env_config import get_postgres_config
 from spark.src.postgres_writer import write_to_postgres
