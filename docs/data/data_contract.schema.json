@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/mostafaelsonny/airplane-crashes-analytics/blob/develop/docs/data/data_contract.schema.json",
-  "title": "Airplane crash event",
-  "description": "Canonical event published to crashes.raw and crashes.cleaned.",
+  "title": "Cleaned airplane crash event",
+  "description": "Strict normalized event published by NiFi to crashes.cleaned and consumed by Spark and PostgreSQL. This schema does not apply to raw NTSB payloads on crashes.raw.",
   "type": "object",
   "additionalProperties": false,
   "required": ["event_id", "event_date", "country"],
