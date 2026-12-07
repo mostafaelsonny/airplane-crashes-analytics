@@ -1,0 +1,14 @@
+{
+  "event_id": "INVALID-001",
+  "event_date": "2026-13-45",
+  "event_time": "25:61:00",
+  "location": "Somewhere",
+  "latitude": 91,
+  "longitude": -181,
+  "aircraft_make": "CESSNA",
+  "aircraft_model": "170B",
+  "injury_severity": "Unknown",
+  "fatal_injuries": -1,
+  "serious_injuries": 0,
+  "minor_injuries": 0
+}
