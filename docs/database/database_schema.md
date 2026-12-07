@@ -107,6 +107,14 @@ jdbc:postgresql://localhost:5432/airplane_crashes_db
 `infrastructure/.env`، وتُمرّر كخيارات JDBC منفصلة `user` و`password`. لا تضع
 كلمة المرور في الكود أو المستودع.
 
+يستخدم كاتب Spark الحالي الدالة `get_postgres_config()` من
+`spark/src/env_config.py`، والتي تقرأ متغيرات البيئة من `.env` و
+`infrastructure/.env` وتعيد القيم التي يمررها الكاتب إلى
+`psycopg2.connect(**config)`. اضبط `POSTGRES_HOST=localhost` عند تشغيل Spark
+على جهاز المضيف، أو `POSTGRES_HOST=postgres` عند تشغيله داخل شبكة Docker
+`airplane_network`؛ المنفذ `5432` واسم القاعدة والمستخدم وكلمة المرور تأتي من
+`POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`.
+
 ## 5. اختبار التنفيذ والدليل
 
 تم تشغيل `001_create_tables.sql` والترحيل مرتين على PostgreSQL 15. كما اختُبر
@@ -114,3 +122,11 @@ jdbc:postgresql://localhost:5432/airplane_crashes_db
 التلقائية. وأثبت اختبار إعادة إرسال `UPSERT-TEST-001` بقاء صف واحد مع تحديث
 `updated_at` وتحويل قيم الإصابات `NULL` إلى صفر. مخرجات الطرفية الفعلية موجودة
 في [database/README.md](../../database/README.md#testing--evidence).
+
+تضيف S1-13 اختبار SQL مستقل في `database/tests/test_upsert.sql`، واختبار تكامل
+يستدعي `spark/src/postgres_writer.py` فعلياً على PostgreSQL. يغطي الاختبار
+إعادة إرسال نفس `event_id`، ثبات عدد الصفوف، تقدم `updated_at`، دفعة من 100
+سجل، ورفض قيمة إصابات سالبة. يفعّل CI اختبار التكامل باستخدام خدمة PostgreSQL.
+شُغّل اختبار psql محلياً على PostgreSQL 15: بقي سجل واحد بعد إعادة الإرسال،
+تقدّم `updated_at`، نجحت دفعة الـ100، ورفض CHECK قيمة إصابة سالبة؛ المخرجات
+المسجلة في [database/README.md](../../database/README.md#testing--evidence).

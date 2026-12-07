@@ -113,7 +113,93 @@ For the optional JDBC approach, set `user` and `password` from `POSTGRES_USER` a
 `POSTGRES_PASSWORD` in `infrastructure/.env`; never commit `.env` or put
 credentials in source code.
 
+## Production Table and Spark Connection Helper (S1-13)
+
+`database/init/001_create_tables.sql` is the production table definition and
+matches the cleaned-event contract, including `country NOT NULL`, named
+coordinate/injury checks, and the three analysis indexes. For an existing
+volume, run migration `002` before the writer starts.
+
+Spark uses `get_postgres_config()` from `spark/src/env_config.py`; it loads the
+root `.env` and `infrastructure/.env` and returns the connection parameters
+consumed by `psycopg2.connect(**config)`. Use these host values:
+
+| Spark process location | `POSTGRES_HOST` | Port |
+|---|---|---:|
+| Windows / local host | `localhost` | `5432` |
+| Container on `airplane_network` | `postgres` | `5432` |
+
+Set `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` from the local
+environment file. The compose defaults (`postgres` user and password) are for
+local development only. Never put real credentials in the repository. The
+current writer uses psycopg2, not JDBC; the JDBC URLs above are alternatives for
+a future JDBC-based Spark writer.
+
+### Run the PostgreSQL Upsert Verification
+
+The psql script inserts one test event, replays the same `event_id` with changed
+values, verifies that one row remains and `updated_at` advanced, inserts a
+100-row batch, verifies that negative injury counts are rejected, then removes
+its `S113-TEST-` rows. Run it against the development/test database from the
+repository root:
+
+```powershell
+Get-Content database/tests/test_upsert.sql -Raw | docker exec -i postgres psql -v ON_ERROR_STOP=1 -U postgres -d airplane_crashes_db
+```
+
+If the container uses non-default `POSTGRES_USER` or `POSTGRES_DB`, pass those
+values to `psql`. The Spark writer integration test exercises the production
+`write_to_postgres` function against a real PostgreSQL instance (CI enables it
+automatically):
+
+```powershell
+$env:POSTGRES_INTEGRATION_TESTS = "1"
+python -m pytest database/tests/test_postgres_upsert.py -v
+```
+
+The integration test confirms the 100-row write, replays one row with updated
+values, checks the row count remains 100 and `updated_at` advances, then cleans
+up its UUID-scoped test events. It also checks that PostgreSQL rejects a
+negative injury count.
+
 ## Testing & Evidence
+
+The S1-13 SQL verification was run against the healthy PostgreSQL 15 Compose
+container. It inserted an event, replayed its `event_id` with changed values,
+asserted exactly one updated row and an advanced `updated_at`, inserted 100
+batch rows, verified the non-negative injury CHECK, and deleted all 101 test
+rows afterward. Terminal output:
+
+```text
+=== Insert one event ===
+INSERT 0 1
+       event_id       | country | fatal_injuries | serious_injuries | minor_injuries
+ S113-TEST-UPSERT-001 | Egypt   |              0 |                1 |              2
+
+=== Replay the event with changed values ===
+INSERT 0 1
+NOTICE:  Upsert assertion passed: one row, updated values, updated_at advanced
+       event_id       |     country     | fatal_injuries | serious_injuries | minor_injuries | updated_at_advanced
+ S113-TEST-UPSERT-001 | Updated Country |              3 |                4 |              5 | t
+
+=== Insert a 100-row batch ===
+INSERT 0 100
+NOTICE:  100-row batch assertion passed
+ batch_row_count
+-----------------
+             100
+
+=== Verify negative injury counts are rejected ===
+NOTICE:  Negative injury count rejected by CHECK constraint
+=== Clean up S1-13 test rows ===
+DELETE 101
+```
+
+The live `\d+ accidents` inspection also showed all 15 contract columns,
+`event_id` as primary key, `event_date` and `country` as NOT NULL, the three
+analysis indexes, and validated coordinate/injury CHECK constraints. CI runs
+the same production `write_to_postgres` function against its PostgreSQL service
+through `database/tests/test_postgres_upsert.py`.
 
 Verified against the healthy PostgreSQL 15 Compose container and temporary
 databases that were dropped after each test. The migration was applied twice
