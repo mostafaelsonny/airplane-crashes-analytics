@@ -25,12 +25,13 @@ flowchart TD
     Raw(["Kafka: crashes.raw"]) --> Consume["1. ConsumeKafka_2_6<br/>Consume crashes.raw<br/>(group: nifi-aircraft-etl-group)"]
     Consume -->|success| Norm["2. ExecuteGroovyScript<br/>Normalize NTSB to Contract<br/>(13-field whitelist, drop extras)"]
     Norm -->|success| Validate["3. ValidateJson (DRAFT_2020_12)<br/>Validate Data Contract Schema"]
-    Norm -->|failure| DlqTag["6. UpdateAttribute<br/>Tag DLQ Reason Header"]
-    Validate -->|valid| CalCheck["4. RouteOnAttribute<br/>Check Calendar Date<br/>(reject e.g. 2026-02-30)"]
-    Validate -->|invalid / failure| DlqTag
-    CalCheck -->|valid| PubClean["5. PublishKafka_2_6<br/>Publish crashes.cleaned<br/>(acks=all, key=event_id)"]
-    CalCheck -->|unmatched| DlqTag
-    DlqTag -->|success| PubDlq["7. PublishKafka_2_6<br/>Publish crashes.dlq<br/>(acks=all, headers: dlq.*)"]
+    CalCheck -->|valid| CleanAttr["5. UpdateAttribute<br/>Clean Temp Attributes<br/>(drop raw.payload)"]
+    CalCheck -->|unmatched| RestoreRaw["7. ExecuteGroovyScript<br/>Restore Raw Payload for DLQ"]
+    Norm -->|failure| RestoreRaw
+    Validate -->|invalid / failure| RestoreRaw
+    CleanAttr -->|success| PubClean["6. PublishKafka_2_6<br/>Publish crashes.cleaned<br/>(acks=all, key=event_id)"]
+    RestoreRaw -->|success / failure| DlqTag["8. UpdateAttribute<br/>Tag DLQ Reason Header"]
+    DlqTag -->|success| PubDlq["9. PublishKafka_2_6<br/>Publish crashes.dlq<br/>(acks=all, headers: dlq.*)"]
     PubClean --> Cleaned(["Kafka: crashes.cleaned"])
     PubDlq --> Dlq(["Kafka: crashes.dlq"])
 ```
@@ -40,12 +41,14 @@ flowchart TD
 | Order | Processor Name | Type | Key Properties | Routing |
 |---|---|---|---|---|
 | 1 | **Consume crashes.raw** | `ConsumeKafka_2_6` | Brokers: `kafka:9092`, Topic: `crashes.raw`, Group ID: `nifi-aircraft-etl-group`, Offset Reset: `earliest`, Security: `PLAINTEXT` | `success` → Normalize NTSB to Contract |
-| 2 | **Normalize NTSB to Contract** | `ExecuteGroovyScript` | Maps `ev_id`→`event_id`, `ev_date`→`YYYY-MM-DD`, `ev_time` (`HHMM`)→`HH:MM:SS`, `ev_country` code→English name, `ev_city`+`ev_state`→`location`, DMS/string coords→JSON `number`, `Aircraft[Aircraft_Key=1]`→`aircraft_make`/`aircraft_model`, `ev_highest_injury`→`Fatal`/`Non-Fatal`/`Incident`/`null`, `inj_tot_f/s/m`→non-negative int (`null`→`0`), trims strings, and **drops all extra fields** (`additionalProperties: false`) | `success` → Validate Data Contract Schema; `failure` → Tag DLQ Reason Header |
-| 3 | **Validate Data Contract Schema** | `ValidateJson` | `Schema Version`: `DRAFT_2020_12`, `JSON Schema`: strict 13-field Data Contract schema (`additionalProperties: false`, `enum`, numeric types & ranges, string lengths) | `valid` → Check Calendar Date; `invalid` / `failure` → Tag DLQ Reason Header |
-| 4 | **Check Calendar Date** | `RouteOnAttribute` | Enforces strict `ResolverStyle.STRICT` calendar validity (`dlq.calendar_valid != 'false'`, rejecting impossible dates like `2026-02-30`) | `valid` → Publish crashes.cleaned; `unmatched` → Tag DLQ Reason Header |
-| 5 | **Publish crashes.cleaned** | `PublishKafka_2_6` | Brokers: `kafka:9092`, Topic: `crashes.cleaned`, `acks`: **`all`**, Key: `${event_id}` | `success` / `failure` auto-terminated |
-| 6 | **Tag DLQ Reason Header** | `UpdateAttribute` | Adds `dlq.reason` (naming the failing field), `dlq.source_topic=crashes.raw`, `dlq.rejected_at` | `success` → Publish crashes.dlq |
-| 7 | **Publish crashes.dlq** | `PublishKafka_2_6` | Brokers: `kafka:9092`, Topic: `crashes.dlq`, `acks`: **`all`**, `Attributes to Send as Headers (Regex)`: `dlq\..*` | `success` / `failure` auto-terminated |
+| 2 | **Normalize NTSB to Contract** | `ExecuteGroovyScript` | Maps `ev_id`→`event_id`, `ev_date`→`YYYY-MM-DD`, `ev_time` (`HHMM`)→`HH:MM:SS`, `ev_country` code→English name (rejecting unknown codes like `ZZ` via `Locale.getISOCountries()`), `ev_city`+`ev_state`→`location`, DMS/string coords→JSON `number`, `Aircraft[Aircraft_Key=1]`→`aircraft_make`/`aircraft_model`, `ev_highest_injury`→`Fatal`/`Non-Fatal`/`Incident`/`null`, `inj_tot_f/s/m`→non-negative int (`null`→`0`), trims strings, and **drops all extra fields** (`additionalProperties: false`) | `success` → Validate Data Contract Schema; `failure` → Restore Raw Payload for DLQ |
+| 3 | **Validate Data Contract Schema** | `ValidateJson` | `Schema Version`: `DRAFT_2020_12`, `JSON Schema`: embedded copy of [`docs/data/data_contract.schema.json`](../data/data_contract.schema.json) (`additionalProperties: false`, `enum`, numeric types & ranges, string lengths) | `valid` → Check Calendar Date; `invalid` / `failure` → Restore Raw Payload for DLQ |
+| 4 | **Check Calendar Date** | `RouteOnAttribute` | Enforces strict `ResolverStyle.STRICT` calendar validity (`dlq.calendar_valid != 'false'`, rejecting impossible dates like `2026-02-30`) | `valid` → Clean Temp Attributes; `unmatched` → Restore Raw Payload for DLQ |
+| 5 | **Clean Temp Attributes** | `UpdateAttribute` | Deletes temporary `raw.payload` and `dlq.calendar_valid` attributes from valid FlowFiles before publishing | `success` → Publish crashes.cleaned |
+| 6 | **Publish crashes.cleaned** | `PublishKafka_2_6` | Brokers: `kafka:9092`, Topic: `crashes.cleaned`, `acks`: **`all`**, Key: `${event_id}` | `success` / `failure` auto-terminated |
+| 7 | **Restore Raw Payload for DLQ** | `ExecuteGroovyScript` | Restores original raw message from `raw.payload` into FlowFile content so `crashes.dlq` receives the **raw payload** per `data_contract.md` §4 | `success` / `failure` → Tag DLQ Reason Header |
+| 8 | **Tag DLQ Reason Header** | `UpdateAttribute` | Adds `dlq.reason` (naming the failing field, fallback `'Data Contract schema validation failed'`), `dlq.source_topic=crashes.raw`, `dlq.rejected_at` | `success` → Publish crashes.dlq |
+| 9 | **Publish crashes.dlq** | `PublishKafka_2_6` | Brokers: `kafka:9092`, Topic: `crashes.dlq`, `acks`: **`all`**, `Attributes to Send as Headers (Regex)`: `dlq\..*` | `success` / `failure` auto-terminated |
 
 ---
 
