@@ -14,12 +14,14 @@
 spark/
 ├── src/
 │   ├── __init__.py
+│   ├── analytics.py           # تجميعات Sprint 2 (الدول، الطائرات، الزمن، البؤر الجغرافية، ونوافذ التدفق)
 │   ├── env_config.py          # تحميل .env الموحد وإعدادات Kafka/PostgreSQL
 │   ├── spark_init_poc.py      # اختبار أولي لـ SparkSession وDataFrame (S1-04)
 │   ├── schema.py              # تعريف ACCIDENT_SCHEMA وحدود أطوال العقد
 │   ├── postgres_writer.py     # دالة foreachBatch والـ UPSERT في PostgreSQL
-│   └── spark_consumer.py      # التطبيق الرئيسي (readStream -> split_kafka_events -> Postgres/DLQ)
+│   └── spark_consumer.py      # التطبيق الرئيسي (readStream -> split_kafka_events -> Postgres/Analytics/DLQ)
 ├── tests/
+│   ├── test_analytics.py      # اختبارات تجميعات Sprint 2 ونوافذ Spark Streaming
 │   └── test_spark.py          # اختبارات الوحدة (Schema, Contract Split, DLQ, Idempotent Writer)
 ├── requirements.txt
 └── README.md

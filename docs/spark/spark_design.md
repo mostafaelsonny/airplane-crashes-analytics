@@ -47,3 +47,10 @@
 * **Trigger Interval**: مضبوط افتراضياً على `5 seconds` (قابل للتغيير عبر `SPARK_TRIGGER_INTERVAL`).
 * **Checkpointing**: حفظ حالة الـ Offsets لمسار التخزين في `SPARK_CHECKPOINT_DIR` (افتراضياً `spark/checkpoints/crashes_stream`).
 * **DLQ Checkpointing**: حفظ تقدم رسائل DLQ في `SPARK_DLQ_CHECKPOINT_DIR` (افتراضياً مسار التخزين مضافاً إليه `_dlq`) حتى لا يتعارض مسار الـ Checkpoint بين الاستعلامين.
+
+---
+
+## 5. تحليلات Sprint 2 والنوافذ الزمنية (`spark/src/analytics.py`)
+* **Event-Time & Descriptive Aggregations**: بعد تحديث جدول `accidents` عبر الـ Upsert، يعيد Spark حساب الجداول التحليلية المجمعة (`crashes_by_country`, `crashes_by_aircraft`, `crashes_by_time`, `crashes_geo_hotspots`) بصورة Idempotent تمنع تكرار العد عند إعادة المعالجة.
+* **Geospatial Hotspots**: يتم استبعاد أي سجل ينقصه `latitude` أو `longitude` وتجميع النقاط الصالحة جغرافياً حسب الدولة وإحداثيات المنطقة.
+* **Streaming Window Aggregations (`crashes_streaming_windows`)**: تشغيل استعلامين متوازيين بـ Processing Time (`tumbling_5m` كل 5 دقائق، و`sliding_10m_2m` بعرض 10 دقائق وتحديث كل دقيقتين) باستخدام `outputMode("update")` وCheckpoints منفصلة (`_win_tumbling`, `_win_sliding`).

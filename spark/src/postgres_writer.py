@@ -81,7 +81,7 @@ def write_to_postgres(
     batch_df: DataFrame,
     batch_id: int,
     chunk_size: int = DEFAULT_CHUNK_SIZE,
-) -> None:
+) -> int:
     """Persist a Spark micro-batch into PostgreSQL using idempotent UPSERT."""
     # Deduplicate within the same micro-batch by event_id to avoid
     # PostgreSQL "ON CONFLICT DO UPDATE command cannot affect row a second time".
@@ -90,7 +90,7 @@ def write_to_postgres(
 
     if not rows:
         logger.debug("Batch %s is empty; skipping PostgreSQL write.", batch_id)
-        return
+        return 0
 
     pg_cfg = get_postgres_config()
     template = (
@@ -112,6 +112,7 @@ def write_to_postgres(
                         page_size=1000,
                     )
         logger.info("Batch %s: upserted %d accident record(s).", batch_id, len(rows))
+        return len(rows)
     except Exception:
         logger.exception(
             "Batch %s: failed writing %d record(s) to PostgreSQL.", batch_id, len(rows)

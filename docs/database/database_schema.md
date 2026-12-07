@@ -130,3 +130,15 @@ jdbc:postgresql://localhost:5432/airplane_crashes_db
 شُغّل اختبار psql محلياً على PostgreSQL 15: بقي سجل واحد بعد إعادة الإرسال،
 تقدّم `updated_at`، نجحت دفعة الـ100، ورفض CHECK قيمة إصابة سالبة؛ المخرجات
 المسجلة في [database/README.md](../../database/README.md#testing--evidence).
+
+---
+
+## 6. جداول تحليلات Sprint 2 (`database/migrations/003_create_analytics_tables.sql`)
+
+| الجدول | الغرض | المفتاح الأساسي |
+|---|---|---|
+| `crashes_by_country` | توزيع الحوادث والإصابات ومعدلات الوفيات حسب الدولة | `country` |
+| `crashes_by_aircraft` | إحصائيات الحوادث والوفيات ونسبة النجاة حسب الشركة والطراز | `(aircraft_make, aircraft_model)` |
+| `crashes_by_time` | السلاسل الزمنية الشهرية والسنوية حسب تاريخ الحادث (Event Time) | `(event_year, event_month)` |
+| `crashes_geo_hotspots` | البؤر الجغرافية للحوادث ذات الإحداثيات الكاملة والصالحة فقط | `hotspot_key` |
+| `crashes_streaming_windows` | إحصائيات النوافذ المتدحرجة والمتداخلة في Spark Streaming (`tumbling_5m`, `sliding_10m_2m`) | `(window_type, window_start, window_end)` |

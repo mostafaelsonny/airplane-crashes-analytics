@@ -7,7 +7,7 @@
 ![Spark](https://img.shields.io/badge/Apache%20Spark-Structured%20Streaming-orange?logo=apachespark)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15-336791?logo=postgresql)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker)
-![Status](https://img.shields.io/badge/Sprint%201-In%20Progress-green)
+![Status](https://img.shields.io/badge/Sprint%202-Complete-brightgreen)
 
 ---
 
@@ -133,14 +133,21 @@ airplane-crashes-analytics/
 │   └── README.md
 │
 ├── spark/                           # موديول معالجة التدفق اللحظي بـ Spark
-│   ├── src/                         # spark_consumer.py, schema.py, postgres_writer.py
-│   ├── tests/                       # اختبارات المعالجة
+│   ├── src/                         # spark_consumer.py, analytics.py, schema.py, postgres_writer.py
+│   ├── tests/                       # اختبارات المعالجة والتحليلات
+│   ├── requirements.txt
+│   └── README.md
+│
+├── dashboard/                       # لوحة التحكم التفاعلية (Sprint 2 - Streamlit)
+│   ├── app.py                       # التطبيق الرئيسي للرسوم البيانية والخرائط
+│   ├── db.py                        # استعلامات القراءة من جداول PostgreSQL التحليلية
+│   ├── tests/                       # اختبارات استعلامات لوحة التحكم
 │   ├── requirements.txt
 │   └── README.md
 │
 ├── database/                        # موديول قاعدة بيانات PostgreSQL
 │   ├── init/                        # 001_create_tables.sql (جداول الحوادث والفهارس)
-│   ├── migrations/                  # التعديلات المستقبلية
+│   ├── migrations/                  # 002_add_schema_constraints.sql, 003_create_analytics_tables.sql
 │   └── README.md
 │
 ├── infrastructure/                  # البنية التحتية وحاويات دوكر
@@ -229,6 +236,12 @@ python src/producer.py --speed 1.5 --batch-size 50
 ### 9. التحقق من وصول البيانات لحظياً إلى قاعدة البيانات
 ```bash
 docker exec -it postgres psql -U postgres -d airplane_crashes_db -c "SELECT count(*), max(created_at) FROM accidents;"
+```
+
+### 10. تشغيل لوحة التحكم التفاعلية (Streamlit Dashboard — Sprint 2)
+```powershell
+pip install -r dashboard/requirements.txt
+streamlit run dashboard/app.py
 ```
 
 ---
