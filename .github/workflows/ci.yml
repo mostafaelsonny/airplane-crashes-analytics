@@ -44,7 +44,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install flake8 -r spark/requirements.txt -r tests/requirements.txt
+          pip install flake8 -r spark/requirements.txt -r tests/requirements.txt -r dashboard/requirements.txt
 
       - name: Check Python Syntax & Lint
         run: |
@@ -89,6 +89,9 @@ jobs:
                   migration = Path("database/migrations/002_add_schema_constraints.sql").read_text()
                   cursor.execute(migration)
                   cursor.execute(migration)
+                  analytics_migration = Path("database/migrations/003_create_analytics_tables.sql").read_text()
+                  cursor.execute(analytics_migration)
+                  cursor.execute(analytics_migration)
                   cursor.execute(
                       """SELECT conname, convalidated FROM pg_constraint
                          WHERE conrelid = 'accidents'::regclass
@@ -100,6 +103,20 @@ jobs:
                       ("chk_accidents_latitude", True),
                       ("chk_accidents_longitude", True),
                   ], constraints
+                  cursor.execute(
+                      """SELECT table_name FROM information_schema.tables
+                         WHERE table_schema = 'public'
+                           AND table_name IN (
+                             'crashes_by_country',
+                             'crashes_by_aircraft',
+                             'crashes_by_time',
+                             'crashes_geo_hotspots',
+                             'crashes_streaming_windows'
+                           )
+                         ORDER BY table_name"""
+                  )
+                  analytics_tables = [row[0] for row in cursor.fetchall()]
+                  assert len(analytics_tables) == 5, analytics_tables
           finally:
               connection.close()
           PY
