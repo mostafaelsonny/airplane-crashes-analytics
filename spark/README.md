@@ -77,3 +77,15 @@ python spark/src/spark_consumer.py
 | `SPARK_CHECKPOINT_DIR` | `spark/checkpoints/crashes_stream` |
 | `SPARK_DLQ_CHECKPOINT_DIR` | قيمة `SPARK_CHECKPOINT_DIR` مع اللاحقة `_dlq` |
 | `SPARK_TRIGGER_INTERVAL` | `5 seconds` |
+
+### PostgreSQL writer handoff (S1-13)
+
+`write_to_postgres` uses `get_postgres_config()` from
+`spark/src/env_config.py`; the helper reads `POSTGRES_HOST`, `POSTGRES_PORT`,
+`POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` from `.env` and
+`infrastructure/.env`. Keep `POSTGRES_HOST=localhost` for PySpark on Windows;
+use `POSTGRES_HOST=postgres` when Spark joins the Compose `airplane_network`.
+The writer uses psycopg2 `execute_values` with `ON CONFLICT (event_id) DO
+UPDATE`, deduplicates each micro-batch by `event_id`, and chunks writes in
+groups of 5,000. See [the database schema and upsert guide](../docs/database/database_schema.md)
+and [the real PostgreSQL verification](../database/README.md#run-the-postgresql-upsert-verification).

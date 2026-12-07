@@ -102,6 +102,17 @@ jobs:
                   ], constraints
           finally:
               connection.close()
+          PY
+
+      - name: Test production Spark writer against PostgreSQL
+        env:
+          POSTGRES_HOST: localhost
+          POSTGRES_PORT: 5432
+          POSTGRES_DB: airplane_crashes_db
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_INTEGRATION_TESTS: "1"
+        run: pytest database/tests/test_postgres_upsert.py -v
 
       - name: Run Pytest
         run: pytest --ignore=temp_solver -v
