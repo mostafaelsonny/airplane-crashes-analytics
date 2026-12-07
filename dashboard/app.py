@@ -37,7 +37,7 @@ def _render_overview(kpis: dict, severity_df: pd.DataFrame) -> None:
             hole=0.42,
         )
         fig.update_layout(margin=dict(t=45, b=10, l=10, r=10), height=340)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
 
 def _render_temporal(time_df: pd.DataFrame) -> None:
@@ -65,7 +65,7 @@ def _render_temporal(time_df: pd.DataFrame) -> None:
             labels={"event_year": "Year", "value": "Count", "variable": "Metric"},
         )
         fig_year.update_layout(height=360)
-        st.plotly_chart(fig_year, use_container_width=True)
+        st.plotly_chart(fig_year, width="stretch")
 
     with c2:
         fig_month = px.area(
@@ -76,7 +76,7 @@ def _render_temporal(time_df: pd.DataFrame) -> None:
             labels={"period_start": "Month", "total_crashes": "Crashes"},
         )
         fig_month.update_layout(height=360)
-        st.plotly_chart(fig_month, use_container_width=True)
+        st.plotly_chart(fig_month, width="stretch")
 
 
 def _render_geographic(country_df: pd.DataFrame, hotspots_df: pd.DataFrame) -> None:
@@ -101,7 +101,7 @@ def _render_geographic(country_df: pd.DataFrame, hotspots_df: pd.DataFrame) -> N
                 },
             )
             fig_country.update_layout(height=400)
-            st.plotly_chart(fig_country, use_container_width=True)
+            st.plotly_chart(fig_country, width="stretch")
 
     with c2:
         if hotspots_df.empty:
@@ -124,7 +124,7 @@ def _render_geographic(country_df: pd.DataFrame, hotspots_df: pd.DataFrame) -> N
                 title="Geospatial Crash Hotspots (Valid Coordinate Pairs)",
             )
             fig_map.update_layout(height=400, margin=dict(t=45, b=10, l=10, r=10))
-            st.plotly_chart(fig_map, use_container_width=True)
+            st.plotly_chart(fig_map, width="stretch")
 
 
 def _render_aircraft(aircraft_df: pd.DataFrame) -> None:
@@ -150,7 +150,7 @@ def _render_aircraft(aircraft_df: pd.DataFrame) -> None:
             labels={"total_crashes": "Crash Count", "aircraft_make": "Manufacturer"},
         )
         fig_make.update_layout(height=380)
-        st.plotly_chart(fig_make, use_container_width=True)
+        st.plotly_chart(fig_make, width="stretch")
 
     with c2:
         top_models = aircraft_df.head(12).copy()
@@ -171,7 +171,7 @@ def _render_aircraft(aircraft_df: pd.DataFrame) -> None:
             },
         )
         fig_model.update_layout(height=380)
-        st.plotly_chart(fig_model, use_container_width=True)
+        st.plotly_chart(fig_model, width="stretch")
 
 
 def _render_streaming_windows(windows_df: pd.DataFrame) -> None:
@@ -193,7 +193,7 @@ def _render_streaming_windows(windows_df: pd.DataFrame) -> None:
         labels={"window_start": "Window Start", "event_count": "Events Processed", "window_type": "Window"},
     )
     fig_win.update_layout(height=320)
-    st.plotly_chart(fig_win, use_container_width=True)
+    st.plotly_chart(fig_win, width="stretch")
 
 
 def main() -> None:
@@ -264,7 +264,7 @@ def main() -> None:
     st.divider()
 
     st.subheader("6. Recent Accident Records")
-    st.dataframe(recent_df, use_container_width=True, hide_index=True)
+    st.dataframe(recent_df, width="stretch", hide_index=True)
 
     st.info(
         "Analytical Note: Reported counts are descriptive statistics of ingested NTSB records. "
